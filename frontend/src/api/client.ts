@@ -152,3 +152,39 @@ export type Meta = {
   llm_provider: string | null;
   local_only: boolean;
 };
+
+export type AlertEvent = {
+  id: string;
+  run_id: string | null;
+  agent_id: string | null;
+  created_at: string | null;
+  trigger: string;
+  mode: string;
+  status: "mock" | "queued" | "ringing" | "completed" | "error" | "suppressed" | string;
+  suppressed_reason: string | null;
+  provider_ref: string | null;
+  text: string;
+  error: string | null;
+  to: string | null;
+};
+
+export type AlertStatus = {
+  requested_mode: string;
+  effective_mode: string;
+  ready: boolean;
+  missing: string[];
+  fallback: boolean;
+  to: string | null;
+  cooldown_seconds: number;
+  cooldowns: { agent_id: string | null; trigger: string; remaining_seconds: number }[];
+  calls_last_hour: number;
+  max_calls_per_hour: number;
+  events: AlertEvent[];
+};
+
+export const alertsApi = {
+  status: () => api<AlertStatus>("/api/v1/alerts/status"),
+  events: (runId?: string) => api<{ items: AlertEvent[]; effective_mode: string }>(`/api/v1/alerts/events${runId ? `?run_id=${encodeURIComponent(runId)}` : ""}`),
+  testCall: () => api<AlertEvent>("/api/v1/alerts/test-call", { method: "POST" }),
+  realert: (runId: string) => api<AlertEvent>(`/api/v1/runs/${encodeURIComponent(runId)}/alert`, { method: "POST" }),
+};

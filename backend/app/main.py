@@ -12,6 +12,7 @@ from starlette.requests import Request
 
 from app.config import get_settings
 from app.db import get_sessionmaker, init_db
+from app.routers.alerts import router as alerts_router
 from app.routers.chaos_proxy import router as chaos_proxy_router
 from app.routers.http import router
 from app.services.runner import mark_interrupted
@@ -43,6 +44,7 @@ app.add_middleware(
 )
 app.include_router(router)
 app.include_router(chaos_proxy_router)
+app.include_router(alerts_router)
 
 
 @app.middleware("http")

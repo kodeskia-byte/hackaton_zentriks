@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { api, type Agent, type Health, type Meta, type Page, type Run, type Sample, type Scenario, type Span } from "../api/client";
+import { alertsApi, api, type Agent, type AlertEvent, type AlertStatus, type Health, type Meta, type Page, type Run, type Sample, type Scenario, type Span } from "../api/client";
 import { Badge, Button, Card, Empty, ErrorNote, Field, Loading, Metric, controlClass } from "../components/ui";
 import { useI18n } from "../i18n/I18n";
 import { ms, num, pct, when } from "../lib/format";
@@ -458,9 +458,20 @@ export function RunDetailPage() {
   const { t } = useI18n();
   const [tick, setTick] = useState(0);
   const [live, setLive] = useState("rest");
+  const [alertStatus, setAlertStatus] = useState<string | null>(null);
   const run = useLoad<Run>(`/api/v1/runs/${id}`, tick);
   const samples = useLoad<Page<Sample>>(`/api/v1/runs/${id}/samples?limit=50`, tick);
   const active = run.data && ["queued", "running", "cancelling"].includes(run.data.status);
+
+  useEffect(() => {
+    // Si la alerta llegó antes de abrir esta pantalla, el chip igual aparece.
+    alertsApi
+      .events(id)
+      .then((data) => {
+        if (data.items[0]) setAlertStatus((current) => current ?? data.items[0].status);
+      })
+      .catch(() => undefined);
+  }, [id, run.data?.status]);
 
   useEffect(() => {
     if (!active) return;
@@ -481,7 +492,15 @@ export function RunDetailPage() {
         setLive("ws");
         setTick((value) => value + 1);
       };
-      socket.onmessage = () => setTick((value) => value + 1);
+      socket.onmessage = (message) => {
+        try {
+          const data = JSON.parse(String(message.data)) as { type?: string; payload?: { status?: string } };
+          if (data.type === "alert") setAlertStatus(data.payload?.status ?? "mock");
+        } catch {
+          // mensaje no JSON: solo refresca
+        }
+        setTick((value) => value + 1);
+      };
       socket.onclose = () => {
         if (closed) return;
         setLive("reconnecting");
@@ -528,6 +547,11 @@ export function RunDetailPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Badge status={run.data.status} />
+          {alertStatus ? (
+            <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${alertStatus === "suppressed" || alertStatus === "error" ? "bg-amber-100 text-warn" : "bg-danger/15 text-rose-700"}`}>
+              {alertStatus === "suppressed" ? t.alerts.suppressedChip : t.alerts.sent} · {alertLabel(t, alertStatus)}
+            </span>
+          ) : null}
           {active ? <Button variant="danger" onClick={cancel}>{t.common.cancel}</Button> : <Button variant="ghost" onClick={repeat}>Repetir</Button>}
           <Button variant="ghost" onClick={() => download("json")}>JSON</Button>
           <Button variant="ghost" onClick={() => download("csv")}>CSV</Button>
@@ -720,7 +744,125 @@ export function GatePage() {
           </ul>
         </Card>
       ) : null}
+      {report?.result === "FAIL" && runId ? <AlertBlock runId={runId} /> : null}
     </div>
+  );
+}
+
+function alertLabel(t: ReturnType<typeof useI18n>["t"], status: string) {
+  return (t.alerts.status as Record<string, string>)[status] ?? status;
+}
+
+function AlertBlock({ runId }: { runId: string }) {
+  const { t } = useI18n();
+  const [events, setEvents] = useState<AlertEvent[]>([]);
+  const [mode, setMode] = useState<string>("mock");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function load() {
+    try {
+      const data = await alertsApi.events(runId);
+      setEvents(data.items);
+      setMode(data.effective_mode);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : t.common.error);
+    }
+  }
+  useEffect(() => {
+    void load();
+    // La alerta se despacha en segundo plano al cerrar el run: un segundo vistazo la encuentra.
+    const timer = window.setTimeout(() => void load(), 2000);
+    return () => window.clearTimeout(timer);
+  }, [runId]);
+  async function callAgain() {
+    if (mode !== "mock" && !window.confirm(t.alerts.confirmCost)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await alertsApi.realert(runId);
+      await load();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : t.common.error);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const last = events[0];
+  return (
+    <Card className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="font-semibold">{t.alerts.gateTitle}</h2>
+        {mode === "mock" ? <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-warn">{t.alerts.simulated}</span> : null}
+      </div>
+      {error ? <ErrorNote message={error} /> : null}
+      {last ? (
+        <div className="space-y-1 text-sm">
+          <p>
+            <strong>{alertLabel(t, last.status)}</strong> · {last.trigger} · {when(last.created_at)}
+            {last.to ? ` · ${last.to}` : ""}
+          </p>
+          {last.suppressed_reason ? <p className="text-muted">{last.suppressed_reason}</p> : null}
+          {last.error ? <p className="text-danger">{last.error}</p> : null}
+          <p className="text-muted">{t.alerts.spoken}: «{last.text}»</p>
+        </div>
+      ) : (
+        <p className="text-sm text-muted">{t.alerts.noEvent}</p>
+      )}
+      <Button variant="ghost" onClick={callAgain} disabled={busy}>{t.alerts.callAgain}</Button>
+    </Card>
+  );
+}
+
+function AlertSettingsCard() {
+  const { t } = useI18n();
+  const [status, setStatus] = useState<AlertStatus | null>(null);
+  const [result, setResult] = useState<AlertEvent | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function load() {
+    try {
+      setStatus(await alertsApi.status());
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : t.common.error);
+    }
+  }
+  useEffect(() => {
+    void load();
+  }, []);
+  async function testCall() {
+    if (status?.effective_mode !== "mock" && !window.confirm(t.alerts.confirmCost)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setResult(await alertsApi.testCall());
+      await load();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : t.common.error);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Card className="space-y-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="font-semibold">{t.alerts.settingsTitle}</h2>
+        {status?.effective_mode === "mock" ? <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-warn">{t.alerts.simulated}</span> : null}
+      </div>
+      {error ? <ErrorNote message={error} /> : null}
+      {status ? (
+        <>
+          <p>{t.alerts.effective}: <strong>{status.effective_mode}</strong> · {t.alerts.requested}: {status.requested_mode}</p>
+          {status.fallback ? <p className="text-warn">{t.alerts.fallback}</p> : null}
+          <p>{t.alerts.missing}: {status.missing.length ? status.missing.join(", ") : t.alerts.none}</p>
+          <p>{t.alerts.destination}: {status.to ?? t.common.na} · {t.alerts.callsHour}: {status.calls_last_hour}/{status.max_calls_per_hour}</p>
+          {status.cooldowns.map((item) => (
+            <p key={`${item.agent_id}-${item.trigger}`} className="text-muted">{t.alerts.cooldown}: {item.agent_id} · {item.trigger} · {item.remaining_seconds}s</p>
+          ))}
+        </>
+      ) : null}
+      <Button onClick={testCall} disabled={busy || !status}>{t.alerts.testCall}</Button>
+      {result ? <p className="text-muted">{alertLabel(t, result.status)} · «{result.text}»</p> : null}
+    </Card>
   );
 }
 
@@ -921,6 +1063,7 @@ export function SettingsPage() {
         <p>API {health.data?.status} · agent {health.data?.agent_demo} · tools {health.data?.tools_demo}</p>
         <p className="text-muted">La allowlist de destinos se edita en el servidor, no desde esta pantalla.</p>
       </Card>
+      <AlertSettingsCard />
     </div>
   );
 }

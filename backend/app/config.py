@@ -1,5 +1,6 @@
 """Runtime configuration. Values come from the environment, never from the UI."""
 
+import re
 from functools import lru_cache
 
 from pydantic import model_validator
@@ -11,6 +12,9 @@ DEFAULT_INGEST_SECRETS = {
     "REEMPLAZAR_CON_VALOR_ALEATORIO",
     "",
 }
+
+ALERT_MODES = {"mock", "twilio_say", "twilio_eleven_tts", "eleven_agent"}
+E164 = re.compile(r"^\+[1-9]\d{7,14}$")
 
 
 class Settings(BaseSettings):
@@ -34,6 +38,27 @@ class Settings(BaseSettings):
     llm_max_calls: int = 5
     llm_max_tokens: int = 2000
     version: str = "0.1.0"
+    # Alertas por llamada. Default seguro: mock (sin red).
+    alert_mode: str = "mock"
+    alert_to_number: str = ""
+    alert_on_gate_fail: bool = True
+    alert_error_rate_threshold: float = 0.20
+    alert_p95_ms_threshold: float = 2000
+    alert_on_run_failed: bool = True
+    alert_on_demo_runs: bool = True
+    alert_cooldown_seconds: int = 600
+    alert_max_calls_per_hour: int = 3
+    alert_ring_timeout_seconds: int = 30
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_from_number: str = ""
+    elevenlabs_api_key: str = ""
+    elevenlabs_voice_id: str = ""
+    elevenlabs_tts_model: str = "eleven_multilingual_v2"
+    elevenlabs_agent_id: str = ""
+    elevenlabs_agent_phone_number_id: str = ""
+    elevenlabs_allow_override: bool = False
+    public_base_url: str = ""
 
     @model_validator(mode="after")
     def _require_real_secret_outside_local(self) -> "Settings":
@@ -48,6 +73,46 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [item.strip() for item in self.cors_origins.split(",") if item.strip()]
+
+    def _alert_missing_for(self, mode: str) -> list[str]:
+        def blank(name: str) -> bool:
+            return not str(getattr(self, name.lower())).strip()
+
+        to_number = [] if E164.match(self.alert_to_number.strip()) else ["ALERT_TO_NUMBER"]
+        twilio = [name for name in ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER") if blank(name)]
+        if mode == "twilio_say":
+            return to_number + twilio
+        if mode == "twilio_eleven_tts":
+            eleven = [name for name in ("ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID", "PUBLIC_BASE_URL") if blank(name)]
+            return to_number + twilio + eleven
+        if mode == "eleven_agent":
+            eleven = [name for name in ("ELEVENLABS_API_KEY", "ELEVENLABS_AGENT_ID", "ELEVENLABS_AGENT_PHONE_NUMBER_ID") if blank(name)]
+            return to_number + eleven
+        return []
+
+    @property
+    def alert_requested_mode(self) -> str:
+        mode = self.alert_mode.strip().lower()
+        return mode if mode in ALERT_MODES else "mock"
+
+    @property
+    def alert_missing(self) -> list[str]:
+        """Names (never values) of the variables the requested mode still needs."""
+        return self._alert_missing_for(self.alert_requested_mode)
+
+    @property
+    def alert_ready(self) -> bool:
+        return not self.alert_missing
+
+    @property
+    def alert_effective_mode(self) -> str:
+        requested = self.alert_requested_mode
+        if self.alert_ready:
+            return requested
+        # twilio_eleven_tts degrada a twilio_say si Twilio está completo; cualquier otro caso cae a mock.
+        if requested == "twilio_eleven_tts" and not self._alert_missing_for("twilio_say"):
+            return "twilio_say"
+        return "mock"
 
     @property
     def llm_configured(self) -> bool:

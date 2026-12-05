@@ -20,6 +20,7 @@ from sqlalchemy import select, update
 from app.config import get_settings
 from app.db import get_sessionmaker
 from app.models.entities import Agent, Run, TaskSample, utcnow
+from app.services import alerts
 from app.services.adapters import invoke_agent, normalize_body
 from app.services.evaluators import evaluate_outcome
 from app.services.event_bus import bus
@@ -415,6 +416,11 @@ async def _finish(run_id: str, status: str, metrics: dict | None, truncated: boo
             run.error = error
         await session.commit()
     bus.publish(run_id, "run.status", {"status": status, "error": error})
+    if status == "failed":
+        try:
+            alerts.schedule_alert(run_id)
+        except Exception:  # noqa: BLE001 - la alerta nunca tumba el runner
+            alerts.log.exception("no se pudo programar la alerta")
 
 
 async def _evaluate(run_id: str, policy: dict, metrics: dict, status: str) -> None:
@@ -433,6 +439,10 @@ async def _evaluate(run_id: str, policy: dict, metrics: dict, status: str) -> No
             )
         )
         await session.commit()
+    try:
+        alerts.schedule_alert(run_id)
+    except Exception:  # noqa: BLE001 - la alerta nunca tumba el runner
+        alerts.log.exception("no se pudo programar la alerta")
 
 
 async def mark_interrupted() -> None:
