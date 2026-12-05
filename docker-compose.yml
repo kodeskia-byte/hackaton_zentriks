@@ -1,0 +1,72 @@
+services:
+  tools-demo:
+    build:
+      context: .
+      dockerfile: tools-demo/Dockerfile
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8082/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  agent-demo:
+    build:
+      context: .
+      dockerfile: agent-demo/Dockerfile
+    environment:
+      DEMO_TOOLS_URL: http://tools-demo:8082
+      INGEST_URL: http://backend:8000/api/v1/ingest/spans
+      INGEST_SECRET: ${INGEST_SECRET:-change-me-local-only}
+    depends_on:
+      tools-demo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      APP_ENV: local
+      DATABASE_URL: sqlite+aiosqlite:////data/zentriks.db
+      ALLOWED_TARGETS: agent-demo:8081,tools-demo:8082,127.0.0.1,localhost
+      DEMO_AGENT_URL: http://agent-demo:8081/invoke
+      DEMO_TOOLS_URL: http://tools-demo:8082
+      INGEST_SECRET: ${INGEST_SECRET:-change-me-local-only}
+      MAX_VUS: ${MAX_VUS:-20}
+      MAX_TASKS: ${MAX_TASKS:-1000}
+      MAX_DURATION_SECONDS: ${MAX_DURATION_SECONDS:-180}
+      LLM_PROVIDER: ${LLM_PROVIDER:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MAX_CALLS: ${LLM_MAX_CALLS:-5}
+      LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-2000}
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+    volumes:
+      - zentriks-data:/data
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      agent-demo:
+        condition: service_healthy
+      tools-demo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "127.0.0.1:5173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  zentriks-data:

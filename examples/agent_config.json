@@ -1,0 +1,10 @@
+{
+  "name": "Demo frágil",
+  "endpoint_url": "http://127.0.0.1:8081/invoke",
+  "method": "POST",
+  "adapter_mode": "zentriks",
+  "variant": "fragile",
+  "mode": "deterministic",
+  "chaos_supported": true,
+  "timeout_ms": 5000
+}

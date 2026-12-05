@@ -1,0 +1,17 @@
+[
+  {
+    "id": "order_status",
+    "input": {"message": "Consulta el estado de ORD-1001", "order_id": "ORD-1001"},
+    "expected": {"equals": {"output.status": "shipped", "output.order_id": "ORD-1001"}, "task_status_in": ["completed"]}
+  },
+  {
+    "id": "inventory",
+    "input": {"message": "¿Cuánto stock hay de SKU-200?", "sku": "SKU-200"},
+    "expected": {"equals": {"output.sku": "SKU-200", "output.stock": 12}, "task_status_in": ["completed"]}
+  },
+  {
+    "id": "order_missing",
+    "input": {"message": "Consulta el estado de ORD-9999", "order_id": "ORD-9999"},
+    "expected": {"equals": {"output.status": "not_found"}, "task_status_in": ["completed"]}
+  }
+]

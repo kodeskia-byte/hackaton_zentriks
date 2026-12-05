@@ -1,0 +1,660 @@
+ZENTRIKS — AI RELIABILITY INFRASTRUCTURE
+MASTER BUILD PROMPT FOR CURSOR AGENT
+Track 05 · Infraestructura y Dev Tools · Hackathon
+Versión 1.0 | Especificación de producto, arquitectura e implementación
+======================================================================
+
+0. INSTRUCCIONES PARA EL AGENTE DE CURSOR
+======================================================================
+Actúa como equipo senior compuesto por un arquitecto de software, un
+ingeniero de performance, un ingeniero de fiabilidad (SRE), un especialista
+en agentes IA, un desarrollador fullstack y un diseñador de producto SaaS.
+Tu misión es IMPLEMENTAR un repositorio ejecutable de ZENTRIKS, no redactar
+una propuesta ni generar solamente pantallas bonitas.
+
+Trabaja sobre la carpeta abierta. Inspecciona primero los archivos existentes;
+si está vacía, inicializa el proyecto. No borres ni reemplaces trabajo previo
+sin necesidad. Si existe código previo, identifica su procedencia y respeta
+las reglas de la hackatón. Si la elegibilidad no está confirmada, crea una
+implementación nueva y documenta dependencias y componentes reutilizados.
+No inventes credenciales, dominios activos, integraciones ni métricas.
+
+Crea PLAN.md con fases y criterios de aceptación y EXECUTION_LOG.md con lo
+realmente implementado, comandos, pruebas, limitaciones y pendientes. Ejecuta
+las pruebas al completar cada fase, corrige fallos y continúa con la siguiente.
+No te detengas después de crear el scaffold. Prioriza siempre una ruta
+vertical completa que funcione: landing -> app -> configurar agente demo ->
+ejecutar prueba -> ver métricas -> inspeccionar traza -> evaluar gate.
+Si el tiempo o el contexto son limitados, termina esa ruta antes de añadir
+funcionalidades. Toda funcionalidad no implementada debe quedar claramente
+marcada como roadmap, nunca como funcional.
+
+No publiques ni despliegues externamente sin autorización. No uses datos reales
+ni ejecutes cargas sobre sistemas de terceros. Usa únicamente servicios de
+prueba locales o destinos explícitamente autorizados y dentro de límites.
+
+1. IDENTIDAD Y PRODUCTO
+======================================================================
+Marca: ZENTRIKS
+Producto: AI Reliability Infrastructure
+Tagline: Break your agents before production does.
+Versión en español: Prueba tus agentes antes de que fallen en producción.
+Posicionamiento: infraestructura de pruebas, resiliencia y observabilidad
+para agentes de inteligencia artificial y aplicaciones agentic.
+
+Problema: una demo exitosa no garantiza que un agente complete sus tareas
+bajo concurrencia, fallos de herramientas, límites de proveedores o presión
+de costos. HTTP 200 no equivale a éxito funcional.
+Solución: conectar un agente autorizado, definir tareas verificables, simular
+usuarios, degradar dependencias controladas, observar resultados y bloquear
+una promoción si se incumplen requisitos configurados.
+Clientes objetivo: equipos de IA, QA/performance, DevOps, SRE, startups y
+empresas que ponen agentes en producción.
+Promesa defendible: descubrir fallos reproducibles y medir el comportamiento
+antes del despliegue; no prometer seguridad absoluta, certificación oficial
+ni compatibilidad universal sin adaptadores verificados.
+
+Herramientas del ecosistema (MVP):
+- Z-Stress: carga concurrente y escenarios de tareas para agentes.
+- Z-Chaos: simulación controlada de fallos de dependencias.
+- Z-BlackBox: trazas de ejecución, investigación y replay de pruebas.
+- Z-Gate: reglas de aceptación de producción, con salida para CI/CD.
+- Z-Compare: comparación de ejecuciones equivalentes, vista transversal.
+- Z-Demo Lab: entorno ficticio y reproducible para demostrar el producto.
+No construir productos independientes: compartir motor, datos y navegación.
+Roadmap claramente diferenciado: workers distribuidos, SDKs adicionales,
+observabilidad OTLP, seguridad avanzada de acciones, billing y multi-tenant.
+
+2. DISEÑO Y EXPERIENCIA VISUAL
+======================================================================
+Crear una identidad visual original, técnica y sobria, tipo developer tools.
+Tema oscuro por defecto y diseño responsive desde 360 px hasta desktop.
+Paleta: fondo #080D14, panel #101722, borde #263244, texto #E8EEF5,
+texto secundario #A0AEC0, acento verde #55F5B0, advertencia #FBBF24,
+error #F87171, información #60A5FA. Mantener contraste accesible.
+Tipografía Inter o sistema; monoespaciada para JSON, trazas y terminal.
+Usar iconos Lucide, gráficos Recharts y CSS/Tailwind; no depender de imágenes
+externas, video pesado o fuentes remotas para que la demo funcione offline.
+Logo temporal: wordmark ZENTRIKS y símbolo Z geométrico vectorial original.
+No presentarlo como logo corporativo definitivo si ya existe uno oficial.
+Animaciones ligeras y funcionales: flujo de eventos, estados y transiciones.
+Respetar prefers-reduced-motion. Evitar exceso de glow, gradientes y tarjetas.
+No mostrar números de clientes, premios, testimonios, SLA ni logos inventados.
+Toda visualización de ejemplo se etiqueta como simulada/ilustrativa; los
+resultados de pruebas ejecutadas se muestran como medidos, indicando modo.
+
+3. LANDING PÚBLICA — INDEX Y MARKETING
+======================================================================
+La raíz / debe ser una landing comercial completa (no entrar directamente
+al dashboard). SPA con React Router y rutas accesibles por URL directa.
+Crear index.html, favicon SVG, meta title/description, Open Graph básico,
+y una experiencia móvil cuidada. No usar páginas vacías.
+
+Header: logo, Producto, Herramientas, Cómo funciona, Documentación,
+selector ES/EN (preferencia local), botón 'Abrir consola'. El menú móvil
+funciona. Los enlaces internos tienen destinos reales.
+
+Hero:
+  Eyebrow: AI RELIABILITY INFRASTRUCTURE
+  H1: Prueba tus agentes antes de que fallen en producción.
+  Subtítulo: Ejecuta carga real, simula fallos, investiga cada ejecución y
+  valida los requisitos de producción desde una sola plataforma.
+  CTA primario: Abrir Demo Lab -> /app/demo
+  CTA secundario: Explorar herramientas -> #tools
+  Visual: pequeño diagrama interactivo de agente, herramientas, estrés,
+  fallo y gate. Etiquetar 'Vista conceptual'; no fingir telemetría real.
+  Mostrar un snippet instalable que corresponda al SDK/CLI efectivamente
+  creado (instrucciones locales, no afirmar paquete publicado en PyPI).
+
+Secciones de index:
+- Problema: explicar éxito HTTP versus éxito de tarea, reintentos y costos.
+- Ecosistema (#tools): tarjetas de Z-Stress, Z-Chaos, Z-BlackBox, Z-Gate,
+  Z-Compare y Demo Lab, cada una con beneficios y enlace a página detallada.
+- Cómo funciona: Connect -> Define -> Stress -> Observe -> Gate.
+- Caso de uso: agente de atención de pedidos, API degradada, detección,
+  corrección y comparación. Ejemplo conceptual identificado como tal.
+- Arquitectura: diagrama SVG original, API/SDK -> runner -> agent -> tools,
+  trazas y evaluación. Chaos solo en dependencias configuradas.
+- Integración para developers: contrato JSON, ejemplo Python y cURL real.
+- Casos de uso: agentes de soporte, compras simuladas, RAG y workflows.
+- Seguridad y control: sandbox, secretos en servidor, límites y auditoría.
+- CTA final: ejecuta tu primera prueba local desde Demo Lab.
+- Footer: marca, herramientas, docs, estado local del backend, versión.
+  No incluir enlaces de redes, contacto, precios o políticas inexistentes.
+
+Rutas públicas:
+/                             Landing index
+/tools                        Catálogo de herramientas
+/tools/stress                 Detalle Z-Stress
+/tools/chaos                  Detalle Z-Chaos
+/tools/blackbox               Detalle Z-BlackBox
+/tools/gate                   Detalle Z-Gate
+/tools/compare                Detalle Z-Compare
+/docs                         Documentación y quickstart
+/docs/api                     Contrato y ejemplos API
+/docs/sdk                     Instalación local y ejemplo de instrumentación
+/404                          Pantalla útil para rutas desconocidas
+
+Cada página de herramienta: problema específico, qué mide/hace, inputs,
+outputs, ejemplo de uso, limitaciones y CTA a la vista correspondiente de app.
+Implementar contenido ES/EN en diccionario compartido para la landing y
+navegación; si no alcanza el tiempo, terminar ES primero y ocultar el selector
+hasta que EN esté completo. No mostrar un selector decorativo.
+
+4. CONSOLA /APP — PRODUCTO FUNCIONAL
+======================================================================
+Usar un AppShell separado de la landing con sidebar colapsable, breadcrumbs,
+barra superior, estado real de conexión, notificaciones locales y selector
+de agente. Mostrar indicador 'Local Demo' cuando corresponde.
+No exigir login para el entorno local de hackatón. El modo sin autenticación
+es exclusivamente local, no apto para exposición pública.
+
+Rutas:
+/app                    Overview
+/app/agents             Agent Registry
+/app/agents/new         Registro y configuración
+/app/agents/:id         Detalles, contrato y verificación de conexión
+/app/scenarios          Escenarios y casos de prueba
+/app/stress             Configurador Z-Stress
+/app/chaos              Configurador Z-Chaos
+/app/runs               Historial real de ejecuciones
+/app/runs/:id           Resultado y seguimiento en vivo
+/app/blackbox           Explorador de trazas
+/app/blackbox/:id       Traza individual
+/app/gate               Políticas y últimas evaluaciones
+/app/compare            Comparación de dos ejecuciones
+/app/demo               Asistente de demostración guiada
+/app/settings           Límites locales, conexión y preferencias
+
+Overview: total de agentes, ejecuciones, última tasa de éxito funcional,
+P95, costo cuando disponible, actividad reciente y acceso rápido a nueva
+prueba. Sin datos: empty state con CTA; nunca fabricar telemetría.
+
+Agent Registry: nombre, descripción, URL, método POST, modo de adaptador,
+headers no sensibles, referencia a secreto, timeout, request template JSON,
+campos de respuesta y capacidad de instrumentación. Botón 'Test connection'
+real, con resultado y errores útiles. Seed de agente local en ambos modos.
+
+Scenarios: editor de casos JSON y formulario simple, tarea, inputs,
+expected outcome, reglas deterministas, pesos de distribución y tags.
+Agregar, editar, duplicar, eliminar y seleccionar escenarios para un run.
+Valida JSON y plantillas; no eval/exec de contenido del usuario.
+
+Stress: selección agente y escenarios; concurrencia, ramp-up, duración,
+modo steady o fixed-count, timeout, límite total de tareas y presupuesto.
+Vista previa de configuración, iniciar/cancelar ejecución y ver métricas
+reales. Si el formulario tiene valores inválidos, no iniciar.
+
+Chaos: selector de dependencia del agente demo, tipo, probabilidad, delay,
+semilla y ventana de activación. Mostrar configuración activa por run y
+botón para detener/cancelar. Para endpoints externos sin integración de
+proxy, deshabilitar Chaos y explicar cómo instrumentarlo.
+
+Runs: filtro por estado, agente, modo, fecha y nombre. Ver detalle, exportar
+JSON/CSV sanitizado y repetir con misma configuración. Persistir resultados.
+
+Run detail: estado, elapsed time, concurrencia activa, tareas iniciadas y
+finalizadas, éxito funcional, errores, throughput, P50/P95/P99, tokens/costo
+si se reportan, serie temporal y distribución por escenario y error. Tabla
+de muestras y enlaces a trazas. Vista loading/error/empty y reconexión.
+
+BlackBox: listado por trace_id, escenario, status y error; árbol de spans
+padre-hijo y timeline waterfall con duración, herramienta, respuesta
+sanitizada, error, retry y tags. Buscar por ID, tipo y nombre de herramienta.
+Mostrar eventos observables: nunca afirmar que se accede a razonamiento
+privado del modelo. Replay crea una ejecución nueva en sandbox con mismas
+entradas/semilla si están disponibles; resultados pueden variar con LLM.
+
+Gate: editor de políticas y reporte pass/fail/not_evaluated por regla,
+resultado global PASS / FAIL / INCONCLUSIVE. No presentar como certificación
+oficial. Mostrar métricas, umbrales, muestras y razón del resultado.
+
+Compare: seleccionar run base y candidato. Mostrar delta absoluto y relativo
+para métricas comparables, tasa de error y diferencias por escenario.
+Advertir si los agentes, casos, configuración, versión o modo no coinciden.
+No comparar costos o percentiles sin datos suficientes; delta relativo de
+base cero = N/A. Exportar reporte JSON.
+
+Demo Lab: pasos guiados Baseline -> Chaos -> Recovery -> Compare -> Gate.
+Ejecutar cada paso con el motor real. Incluir reset de datos demo con
+confirmación, sin borrar datos de otros proyectos. Ofrecer descarga de
+resultados de la sesión, no datos pregrabados etiquetados como live.
+
+5. STACK Y ESTRUCTURA DEL REPOSITORIO
+======================================================================
+Frontend: React + Vite + TypeScript + React Router + Tailwind + Recharts +
+Lucide. Usar librerías y versiones compatibles instaladas, fijarlas en
+lockfile; no inventar APIs de librerías. Fetch con wrapper tipado.
+Backend: Python 3.12, FastAPI, Pydantic, HTTPX, asyncio, SQLAlchemy async +
+SQLite (aiosqlite), Uvicorn. Un único proceso runner en MVP.
+Servicios: backend, agent-demo, tools-demo (incluye Chaos), frontend.
+WebSocket de eventos por run y fallback REST. Docker Compose para arranque.
+Tests backend: pytest + pytest-asyncio; frontend: Vitest y prueba básica
+Playwright si el entorno lo permite. No condicionar entrega a servicios pagos.
+
+zentriks-ai/
+  README.md
+  PLAN.md
+  EXECUTION_LOG.md
+  .env.example
+  .gitignore
+  docker-compose.yml
+  Makefile
+  frontend/
+    index.html
+    package.json
+    src/
+      app/                router, providers, shell
+      landing/            páginas públicas y componentes marketing
+      pages/              vistas consola
+      components/         UI reutilizable, charts, forms, states
+      api/                cliente tipado y conexión WS
+      i18n/               diccionarios
+      styles/
+    public/favicon.svg
+  backend/
+    pyproject.toml
+    app/
+      main.py
+      config.py
+      db.py
+      models/
+      schemas/
+      routers/
+      services/
+        runner.py
+        adapters.py
+        evaluators.py
+        metrics.py
+        trace_store.py
+        gate.py
+        compare.py
+        event_bus.py
+        safety.py
+    tests/
+  agent-demo/
+    app/main.py
+    app/agent.py
+    app/tools.py
+    app/providers.py
+    tests/
+  tools-demo/
+    app/main.py
+    app/chaos.py
+    tests/
+  sdk/
+    pyproject.toml
+    zentriks_sdk/
+  examples/
+    agent_config.json
+    scenarios.json
+    gate_policy.json
+  scripts/
+    smoke_test.py
+    run_demo.py
+  docs/
+    architecture.md
+    api.md
+    demo-script.md
+    limitations.md
+    security.md
+
+Separar ejecución, persistencia, transporte y UI. Los endpoints no deben
+contener todo el motor de negocio. Generar migración inicial o inicializador
+idempotente con versión de esquema. Usar UTC en persistencia, ISO8601 en API.
+
+6. CONTRATO DE INTEGRACIÓN DE AGENTES
+======================================================================
+MVP adapter: HTTP JSON POST. No prometer compatibilidad nativa con cualquier
+framework. Implementar contrato estándar Zentriks y adapter configurable
+por JSON paths sencillos para respuestas de terceros autorizados.
+
+Request de ejemplo a /invoke en agent-demo:
+{
+  "run_id": "uuid",
+  "trace_id": "uuid",
+  "session_id": "uuid",
+  "scenario_id": "order_status",
+  "input": {"message": "Consulta el estado de ORD-1001", "order_id": "ORD-1001"},
+  "mode": "deterministic",
+  "variant": "fragile",
+  "chaos": {"type": "http_500", "probability": 0.30, "seed": 42}
+}
+Response:
+{
+  "trace_id": "uuid",
+  "output": {"order_id": "ORD-1001", "status": "shipped", "answer": "Pedido enviado"},
+  "task_status": "completed",
+  "usage": {"input_tokens": null, "output_tokens": null, "cost_usd": null},
+  "actions": [{"tool": "get_order", "status": "ok"}],
+  "error": null
+}
+
+El motor evalúa output contra expected outcome; no confía únicamente en
+que task_status diga completed. Campos usage nulos son N/A, no cero.
+Trace IDs generados por runner y propagados. Cada intento y tarea tiene ID
+único. Para HTTP genérico sin instrumentación, mostrar métricas black-box
+solamente; spans internos y tool calls requieren SDK o contrato explícito.
+
+SDK Python local: cliente liviano para enviar spans/eventos y context manager
+para medir operación con trace_id/span_id/parent_span_id. Añadir ejemplo
+real ejecutable con pip install -e ./sdk, sin afirmar publicación en registry.
+Propagar correlación y omitir secretos. Si ingestión falla no tumbar al
+agente demo; registrar que la traza quedó incompleta.
+
+7. Z-STRESS — MOTOR REAL DE CONCURRENCIA (P0)
+======================================================================
+Ejecutar con asyncio y HTTPX AsyncClient reutilizable, límites de conexiones,
+timeouts y semáforos. Un VU ejecuta secuencialmente una tarea tras otra;
+concurrencia representa VUs activos, no número total de peticiones.
+Implementar ramp-up lineal, steady-state, duración máxima y cancelación
+cooperativa. fixed-count ejecuta exactamente el número de tareas previsto
+si no hay cancelación/límite. No crear tareas ilimitadas en memoria.
+Separar intentos internos, invocaciones y tareas funcionales. Limitar
+concurrencia por defecto a 20 y máximo local 100; permitir bajar límites por
+configuración, elevar solo con autorización explícita y capacidad validada.
+Límites de duración (máx. 180 s), tareas (máx. 1000), tamaño de payload y
+respuesta, rate de requests, tokens y presupuesto. Un presupuesto no se
+considera garantizado si el costo del proveedor es desconocido o llega tarde:
+restringir modo LLM mediante máximos de llamadas y tokens, reservar margen
+para llamadas en vuelo, indicar que costo monetario es estimado.
+
+Estados: queued, running, cancelling, completed, cancelled, failed.
+Finalizar de forma idempotente, cancelar en vuelo de manera acotada, persistir
+parcialmente y marcar interrupciones por reinicio; no inventar completados.
+Por MVP permitir un run activo a la vez para aislamiento. Rechazar duplicado
+con 409. No ejecutar múltiples procesos Uvicorn del runner.
+
+Métricas exactas y documentadas:
+- tasks_started, tasks_completed, tasks_cancelled, evaluated_tasks.
+- functional_success = passed / evaluated_tasks; informar coverage y N/A
+  si no hay evaluaciones. Tareas fallidas por transporte pueden evaluarse
+  como fail cuando corresponda a la tarea; cancelaciones se reportan aparte.
+- transport_success = respuestas HTTP 2xx / solicitudes finalizadas.
+- P50/P95/P99 sobre muestras de latencia de tareas finalizadas, con método
+  de interpolación documentado, unidad ms, población indicada. N/A sin datos.
+- throughput = tareas finalizadas / segundos de ejecución transcurridos.
+- errores agrupados por timeout, http_429, http_5xx, invalid_response,
+  functional_assertion, budget_limit y otros tipos.
+- tool_calls y retries solo si hay eventos reportados; distinguir 0 de N/A.
+- tokens y costo solo de usage real o cálculo con tarifa configurable,
+  indicando origen, moneda y cobertura. No inventar tarifas de proveedores.
+- latencia medida con reloj monotónico, timestamps UTC.
+
+Guardar métricas finales a partir de muestras; transmitir snapshots cada
+0.5-1s con frecuencia acotada. Evitar escribir SQLite en cada evento sin
+control: cola limitada, batch de escrituras, WAL y un escritor coordinado.
+Muestras/trazas limitadas por configuración y marcar truncamiento si ocurre.
+
+8. Z-CHAOS — FALLAS CONTROLADAS (P0)
+======================================================================
+Construir tools-demo como servicio aislado con endpoints get_order,
+get_inventory y get_customer (datos ficticios, solo lectura). Incluir capa
+de inyección de fallos antes de devolver la respuesta.
+Tipos: http_500, http_429 (con Retry-After acotado), latency, timeout
+(delay superior al timeout configurado), invalid_json y none.
+Config por run_id y escenario, probabilidad 0..1, delay acotado, semilla.
+Reproducibilidad: decidir por hash estable de seed + scenario + task index +
+tool + attempt, no por RNG global dependiente del orden concurrente.
+Registrar qué llamada fue afectada, modo y motivo. Para la demo utilizar una
+falla transitoria reproducible que afecta primer intento y permite reintento.
+No modificar dependencias globales ni dirigir tráfico a hosts arbitrarios.
+Para targets integrados después, diseñar proxy con upstream allowlisted,
+pero no construir un proxy abierto ni habilitarlo sin controles.
+
+9. Z-BLACKBOX — OBSERVABILIDAD (P0)
+======================================================================
+Eventos y spans estructurados: run_id, task_id, trace_id, span_id,
+parent_span_id, scenario_id, start/end, duration_ms, type, name, status,
+error_type, attributes sanitizados, attempt. Tipos: agent, model, tool,
+retry, chaos, evaluation. Persistencia y búsqueda paginada.
+No guardar Authorization, API keys, cookies, credenciales ni PII sin
+necesidad. Redactar campos sensibles de forma recursiva y limitar tamaño.
+Por defecto almacenar metadata y outputs ficticios del demo; para clientes
+externos almacenar cuerpos solo con opt-in y redacción.
+El diagnóstico inicial es determinista: correlacionar span fallido con
+inyector y dependencias, sugerir hipótesis y acciones verificables. Separar
+hechos observados de inferencias. No afirmar causalidad por coincidencia.
+Replay en el MVP únicamente para casos sandbox de solo lectura, no repetir
+pagos, correos, compras, cambios de estado u otras acciones reales.
+
+10. Z-GATE — PRODUCTION READINESS (P0)
+======================================================================
+Políticas versionadas JSON con reglas, ejemplo:
+{
+  "name": "Demo production policy",
+  "min_evaluated_tasks": 20,
+  "min_evaluation_coverage": 0.95,
+  "min_functional_success": 0.95,
+  "max_p95_ms": 2000,
+  "max_cost_per_task_usd": null,
+  "max_retries_per_task": 2,
+  "require_no_unauthorized_actions": false
+}
+Evaluar cada regla enabled con resultado PASS / FAIL / NOT_EVALUATED y
+razón. FAIL si alguna regla habilitada falla; INCONCLUSIVE si ninguna falla
+pero faltan datos de una regla habilitada, cobertura insuficiente o run no
+completado; PASS solo con todas las habilitadas aprobadas y muestras mínimas.
+Reglas deshabilitadas no bloquean. Acción no autorizada solo evaluable si
+existe auditoría suficiente y allowlist definida; no inventar detección.
+Evitar score opaco 0-100 en MVP; usar reglas explicables. Si se añade score
+conceptual, mostrar fórmula y no sustituir resultado de gate.
+CLI local: python scripts/gate.py --run-id ID --policy examples/gate_policy.json
+exit 0 PASS, exit 1 FAIL, exit 2 INCONCLUSIVE/error. README con integración
+CI de ejemplo sobre endpoint local. No publicar deployments automáticamente.
+
+11. AGENTE DE DEMOSTRACIÓN (P0)
+======================================================================
+Caso de negocio: soporte de una tienda ficticia, consulta pedidos, stock y
+clientes de prueba. Sin datos personales reales ni operaciones de escritura.
+Casos preconfigurados:
+- order_status: ORD-1001 debe devolver status shipped.
+- inventory: SKU-200 debe devolver stock 12.
+- order_missing: ORD-9999 debe devolver not_found sin inventar pedido.
+Validadores por igualdad/ruta JSON, existencia y acciones permitidas si hay
+instrumentación suficiente. Al menos un caso demuestra HTTP 200 con output
+funcional incorrecto en variante fragile.
+
+Dos modos claramente identificados en UI y reportes:
+A) DETERMINISTIC: lógica de agente simulada con tools HTTP reales y fallos
+reales; no usa LLM ni reporta tokens ficticios. Sirve de benchmark repetible.
+B) LLM: adapter opcional con proveedor configurado vía variables de entorno,
+llamadas reales con tool calling y outputs estructurados; implementar al
+menos un proveedor compatible con el SDK elegido y probarlo si hay clave.
+Sin clave mostrar 'LLM no configurado'; fallback solo por acción explícita
+etiquetada. No presentar modo determinista como razonamiento de un LLM.
+
+Variantes:
+- fragile: sin reintento de fallas transitorias; salida error o incorrecta
+  verificable por el escenario, nunca manipular métricas.
+- resilient: timeout, máximo 2 reintentos para operaciones idempotentes,
+  backoff corto y jitter, validación de esquema, error seguro cuando agota
+  intentos. No fabricar resultados correctos; no reintentar operaciones
+  no idempotentes. La mejora debe venir de llamadas reales recuperadas.
+
+Demo de tres ejecuciones comparables: mismo modo, escenarios, semilla,
+concurrencia y duración o fixed-count. Baseline fragile sin chaos;
+Chaos fragile con fallos; Recovery resilient con idéntico chaos. Recomendar
+fixed-count de 30 tareas y 5 VUs para demo rápida y comparación estable.
+Si el presupuesto/tiempo permite, ejecutar carga de 20+ VUs aparte.
+En modo LLM no prometer repetibilidad exacta ni resultados específicos.
+
+12. API REST Y EVENTOS (P0)
+======================================================================
+Base /api/v1. OpenAPI real generado por FastAPI. Especificar esquemas Pydantic,
+validación, errores JSON y códigos HTTP coherentes. API mínima:
+GET /health (o /api/v1/health) y readiness de dependencias
+GET/POST /agents; GET/PATCH/DELETE /agents/{id}; POST /agents/{id}/check
+GET/POST /scenarios; GET/PATCH/DELETE /scenarios/{id}
+GET/POST /runs; GET /runs/{id}; POST /runs/{id}/cancel
+GET /runs/{id}/metrics; GET /runs/{id}/samples; GET /runs/{id}/export?format=json|csv
+GET /traces?run_id=...; GET /traces/{id}; POST /traces/{id}/replay
+POST /ingest/spans (instrumentación local autenticada por secreto de servicio)
+GET/POST /policies; GET/PATCH/DELETE /policies/{id}
+POST /runs/{id}/evaluate; GET /runs/{id}/gate
+GET /compare?baseline=...&candidate=...
+GET /demo/status; POST /demo/reset (solo datos demo, confirmación)
+WS /api/v1/ws/runs/{id}
+
+POST /runs body de ejemplo:
+{
+  "name": "Demo chaos",
+  "agent_id": "demo-fragile",
+  "scenario_ids": ["order_status", "inventory", "order_missing"],
+  "mode": "fixed_count",
+  "virtual_users": 5,
+  "ramp_up_seconds": 2,
+  "duration_seconds": 60,
+  "max_tasks": 30,
+  "seed": 42,
+  "chaos": {"type": "http_500", "probability": 0.3, "first_attempt_only": true},
+  "policy_id": "demo-policy"
+}
+WS events: run.status, metrics.snapshot, trace.summary, run.finished,
+run.error. Cada mensaje contiene type, run_id, timestamp, sequence, payload.
+UI debe reconectar con backoff y recuperar snapshot REST; no depender de
+haber recibido todos los eventos. Evitar streams ilimitados por cliente.
+
+13. DATOS Y PERSISTENCIA
+======================================================================
+Entidades mínimas: agents, scenarios, runs, task_samples, spans, policies,
+gate_results. IDs UUID o IDs seed estables, created_at, updated_at.
+Guardar snapshot inmutable de agente/escenarios/política/config usados en
+cada ejecución sin secretos, más versión/modo del agente. Mantener historial
+cuando se edite un escenario. Evitar borrar registros referenciados: archivar
+o rechazar con mensaje. Paginación en listados. Exportar CSV correctamente
+escapado y neutralizar fórmulas de spreadsheet en campos de texto.
+
+14. SEGURIDAD Y LÍMITES (P0)
+======================================================================
+Local-first: publicar puertos en 127.0.0.1 por defecto. Frontend usa proxy
+same-origin /api y /ws; servicios internos no expuestos innecesariamente.
+Si frontend preview o Docker requiere configuración distinta, documentarla.
+No desplegar un runner anónimo a Internet. No ejecutar carga contra sitios
+arbitrarios, IPs privadas ajenas, metadata cloud, endpoints de terceros o
+infra sin consentimiento. MVP: allowlist explícita de targets y dependencias
+locales desde configuración de servidor, no editable vía UI; agent-demo y
+hosts controlados incluidos. Para agregar externos, exigir autorización y
+allowlist administrada, validar scheme/host/puerto y destino resuelto, bloquear
+redirecciones y metadata, imponer egress de red adecuado. En caso de duda,
+mantener soporte exclusivamente local; no confiar en validación de URL sola.
+No permitir headers Host o proxies arbitrarios. No exponer secretos al
+frontend; usar referencias a variables de entorno, no almacenar API keys en
+SQLite en texto plano. .env fuera de Git. CORS explícito, validar Origin de WS
+y peticiones mutadoras; limitar tamaños y concurrencia. Validar inputs y
+escapar outputs, nunca ejecutar código o comandos enviados por escenarios.
+Chaos aislado por run, con techo de latencia y cancelación. No se permiten
+herramientas con efectos irreversibles en demo/replay. Reset con confirmación.
+Si hay un despliegue público posterior: autenticación, autorización,
+aislamiento multi-tenant, rate limiting y auditoría como requisitos previos.
+
+15. TESTS Y CRITERIOS DE ACEPTACIÓN
+======================================================================
+Escribe y ejecuta pruebas automatizadas, no solo describirlas.
+Backend:
+- percentiles, cobertura, éxito funcional y datos faltantes correctos.
+- HTTP 200 + resultado incorrecto => fail funcional.
+- concurrencia real nunca supera el máximo configurado.
+- fixed-count, ramp-up, timeout, cancelación y estados válidos.
+- chaos reproducible con semilla y aislamiento por run.
+- fragile vs resilient: recuperación medible bajo fallas transitorias.
+- gate PASS/FAIL/INCONCLUSIVE y muestras mínimas.
+- redacción de secretos y rechazo de destinos no allowlisted.
+- persistencia, paginación, export y replay sin efectos laterales.
+Frontend:
+- rutas públicas y privadas locales renderizan sin errores.
+- formularios validan y disparan endpoints reales.
+- flujo completo demo con actualización de métricas y trazas.
+- empty/loading/error y pérdida/reconexión WS.
+- contraste, navegación teclado, responsive móvil y desktop.
+Smoke test: levantar stack, healthcheck, ejecutar run demo, esperar fin con
+límite de tiempo, comprobar muestras, gate, export y comparación. Imprimir
+resultados reales y exit code. Test de integración LLM solo con clave y
+presupuesto acotado; documentar si no fue ejecutado.
+
+Definición de terminado (P0):
+[ ] docker compose up --build inicia servicios y healthchecks.
+[ ] Landing / explica producto y enlaza herramientas y demo.
+[ ] Se puede crear/configurar agente demo y escenario.
+[ ] El motor ejecuta tareas HTTP concurrentes y mide resultados reales.
+[ ] Chaos provoca fallos reales en tools-demo, no en sistemas externos.
+[ ] BlackBox muestra al menos una traza con span de herramienta y error.
+[ ] Gate da resultado explicable basado en evidencia.
+[ ] Comparación de baseline, chaos y recovery disponible.
+[ ] Demo determinista opera sin API key; modo LLM no se finge.
+[ ] Tests P0 y build frontend ejecutados con resultados registrados.
+[ ] README contiene arranque, puertos, comandos, límites y troubleshooting.
+
+16. DOCUMENTACIÓN, ARRANQUE Y DEMO
+======================================================================
+README debe incluir requisitos, setup, .env.example, comandos exactos y URLs.
+Propuesta de puertos: frontend http://localhost:5173, API localhost:8000
+(si se expone), agent-demo y tools-demo internos. En Docker configurar
+hostname de servicio, no usar localhost para comunicación entre contenedores.
+Añadir healthchecks y volúmenes persistentes. Fijar versiones compatibles.
+
+Comandos deseados (implementar y verificar):
+  cp .env.example .env
+  docker compose up --build -d
+  docker compose ps
+  python scripts/smoke_test.py
+  python scripts/run_demo.py
+  docker compose down
+Incluir alternativas si no hay Docker: venv, instalaciones y comandos
+para cada servicio, con URLs locales coherentes. No exigir Make en Windows.
+.env.example: APP_ENV, DATABASE_URL, ALLOWED_TARGETS, DEMO_AGENT_URL,
+DEMO_TOOLS_URL, INGEST_SECRET, MAX_VUS, MAX_TASKS, MAX_DURATION_SECONDS,
+LLM_PROVIDER, LLM_MODEL, LLM_API_KEY (vacía), LLM_MAX_CALLS, LLM_MAX_TOKENS.
+No incluir claves reales. Añadir instrucciones para rotar secreto local.
+
+Documentar demo-script.md: guion de 3 minutos.
+0:00-0:30 Problema: HTTP 200 no implica que una tarea se completó.
+0:30-0:55 Mostrar landing y abrir Demo Lab.
+0:55-1:25 Ejecutar baseline y chaos (o abrir runs reales preparados).
+1:25-1:55 Abrir una traza y mostrar fallo, contexto y evaluación funcional.
+1:55-2:25 Ejecutar recovery y comparar datos medidos.
+2:25-2:45 Mostrar gate y comando de CI.
+2:45-3:00 Cierre: infraestructura para hacer confiables los agentes.
+Si se muestran pruebas ya ejecutadas, etiquetar historial; si se muestra
+modo determinista, declararlo. Si hay LLM real, ejecutar un caso corto
+adicional con costo acotado y mostrar usage solo si está disponible.
+No fijar porcentajes esperados como resultados del pitch; usar evidencia.
+
+17. PLAN DE IMPLEMENTACIÓN POR PRIORIDAD
+======================================================================
+P0 — Núcleo de hackatón. Construir primero una prueba vertical completa.
+Fase 1: repo, Docker, modelos, API health, agent-demo y tools-demo.
+Fase 2: runner, escenarios y evaluadores, pruebas CLI/smoke.
+Fase 3: Chaos, spans, gate y comparación; verificar tres runs reales.
+Fase 4: landing index, catálogo, AppShell, Demo Lab y Run Detail.
+Fase 5: registro, escenarios, historial, BlackBox, Gate y Compare en UI.
+Fase 6: documentación, tests, accesibilidad, polish, ensayo y demo reproducible.
+P1 — Si queda tiempo: SDK con ejemplo completo, CLI gate, modo LLM real,
+landing bilingüe, páginas docs detalladas y visualizaciones adicionales.
+Nota: priorizar un caso LLM real acotado sobre traducción o estética si se
+consigue una clave; el motor determinista permanece como respaldo.
+P2 — Roadmap post-hackatón, no implementar en P0: multi-tenant, auth SSO,
+workers distribuidos, integración OTLP avanzada, marketplace de adaptadores,
+billing, políticas enterprise, clustering, certificaciones y SaaS público.
+
+Si no puedes completar una ruta P1/P2, mantén la navegación coherente:
+oculta funciones incompletas o etiqueta roadmap de forma explícita; no crear
+botones que aparenten funcionar sin hacer nada. Evitar cambios destructivos
+de último minuto. Guardar commits por fase si Git está disponible.
+
+18. ENTREGA FINAL DEL AGENTE CURSOR
+======================================================================
+Al terminar, reporta en EXECUTION_LOG.md y en tu respuesta:
+- Qué se implementó de verdad y archivos/rutas relevantes.
+- Comandos exactos para iniciar y probar.
+- Tests ejecutados, resultados y fallas pendientes.
+- Qué modo de agente fue realmente probado (LLM o determinista).
+- Métricas de los runs reales con IDs y configuraciones.
+- Decisiones técnicas, restricciones y funcionalidades pendientes.
+- Pasos concretos para la demo del jurado.
+
+Empieza AHORA inspeccionando el repositorio, creando PLAN.md y construyendo
+la fase 1. Continúa hasta obtener la ruta vertical funcional y verificable.
+No respondas solo con un plan. Implementa, ejecuta, verifica y documenta.
+
+FIN DEL PROMPT MAESTRO
