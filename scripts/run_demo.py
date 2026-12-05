@@ -41,8 +41,9 @@ def main() -> int:
         }
         results.append(row)
         print(json.dumps(row))
-    baseline, _chaos, recovery = results
-    compared = call("GET", f"/api/v1/compare?baseline={baseline['id']}&candidate={recovery['id']}")
+    # La historia: misma config de chaos, distinto agente (demo-fragile -> demo-resilient).
+    _baseline, chaos, recovery = results
+    compared = call("GET", f"/api/v1/compare?baseline={chaos['id']}&candidate={recovery['id']}")
     print("compare_warnings", compared["warnings"])
     print("success_delta", compared["deltas"]["functional_success"])
     return 0 if all(item["status"] == "completed" for item in results) else 1

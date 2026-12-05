@@ -6,13 +6,22 @@ La consola usa la paleta de [zentriks.cl](https://zentriks.cl) y [conoce-robots]
 
 No publiques este stack en internet. No hay login.
 
+## Inicio rápido
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/pip install -r backend/requirements.txt -r agent-demo/requirements.txt -r tools-demo/requirements.txt -e ./sdk
+cd frontend && npm ci && cd ..
+make dev
+```
+
+`make dev` crea `.env` desde `.env.example` si no existe (con un `INGEST_SECRET` aleatorio), levanta tools-demo (8082), agent-demo (8081) y el API (8000) en segundo plano y el frontend en primer plano. Ctrl+C detiene todo; los logs quedan en `data/*.log`. Abre http://127.0.0.1:5173/app/demo y comprueba http://127.0.0.1:8000/api/v1/health.
+
 ## Requisitos
 
 - Python 3.12
 - Node.js 20
 - Docker Compose 2, solo si arrancas con contenedores
-
-En esta máquina `python3` es 3.8. El entorno usado está en `.venv`, creado con Python 3.12.
 
 ## Variables
 
@@ -20,11 +29,11 @@ En esta máquina `python3` es 3.8. El entorno usado está en `.venv`, creado con
 cp .env.example .env
 ```
 
-Cambia `INGEST_SECRET` antes de compartir la máquina. El mismo valor tiene que estar en el API y en agent-demo. `LLM_API_KEY` se deja vacía: sin clave el producto responde «LLM no configurado» y no simula un modelo. `ALLOWED_TARGETS` limita a dónde puede llamar el runner.
+Cambia `INGEST_SECRET` (el placeholder `REEMPLAZAR_CON_VALOR_ALEATORIO`) por un valor aleatorio. Con `APP_ENV` distinto de `local`, el API no arranca si el secreto sigue en su valor por defecto. El mismo valor tiene que estar en el API y en agent-demo. `LLM_API_KEY` se deja vacía: sin clave el producto responde «LLM no configurado» y no simula un modelo. `ALLOWED_TARGETS` limita a dónde puede llamar el runner.
 
-## Arranque local
+## Arranque local manual
 
-Desde `zentriks-ai/`, con el virtualenv ya creado:
+Desde la raíz del repositorio, con el virtualenv ya creado:
 
 ```bash
 .venv/bin/pip install -r backend/requirements.txt -r agent-demo/requirements.txt -r tools-demo/requirements.txt
@@ -40,14 +49,14 @@ Cuatro procesos, en este orden:
 PYTHONPATH=tools-demo .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8082
 PYTHONPATH=agent-demo DEMO_TOOLS_URL=http://127.0.0.1:8082 \
   INGEST_URL=http://127.0.0.1:8000/api/v1/ingest/spans \
-  INGEST_SECRET=change-me-local-only \
+  INGEST_SECRET=<tu INGEST_SECRET> \
   .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8081
 PYTHONPATH=backend \
   DATABASE_URL=sqlite+aiosqlite:///$(pwd)/data/zentriks.db \
   ALLOWED_TARGETS=127.0.0.1,localhost \
   DEMO_AGENT_URL=http://127.0.0.1:8081/invoke \
   DEMO_TOOLS_URL=http://127.0.0.1:8082 \
-  INGEST_SECRET=change-me-local-only \
+  INGEST_SECRET=<tu INGEST_SECRET> \
   CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173 \
   .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 cd frontend && npm run dev
@@ -105,3 +114,7 @@ Un solo run activo (otro lanzamiento responde 409). Como máximo 20 usuarios vir
 - La consola dice «rest» o «reconnecting»: confirma que el API tiene `websockets` instalado y que el proceso se reinició después de instalarlo.
 - «LLM no configurado» en Ajustes es el estado esperado sin `LLM_API_KEY`.
 - «Origin no permitido»: el origen del navegador tiene que estar en `CORS_ORIGINS`.
+
+---
+
+Hecho por Equipo Zentriks · Hack Infra Futuro 2026

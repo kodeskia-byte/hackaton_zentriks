@@ -1,23 +1,28 @@
-import { Activity, Bot, FlaskConical, GitCompare, Layers3, Menu, Radar, Settings, ShieldCheck, SquareActivity, Waypoints, X, Zap } from "lucide-react";
+import { Activity, Bot, ChevronDown, FlaskConical, GitCompare, Layers3, Menu, Radar, Settings, ShieldCheck, SquareActivity, Waypoints, X, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { api, type Health } from "../api/client";
 import { Logo } from "../components/Logo";
 import { useI18n } from "../i18n/I18n";
 
-const items = [
+type NavItem = { to: string; icon: typeof Bot; key: "overview" | "agents" | "scenarios" | "stress" | "chaos" | "runs" | "blackbox" | "gate" | "compare" | "demo" | "settings"; end?: boolean };
+
+const items: NavItem[] = [
   { to: "/app", icon: SquareActivity, key: "overview", end: true },
-  { to: "/app/agents", icon: Bot, key: "agents" },
-  { to: "/app/scenarios", icon: Layers3, key: "scenarios" },
-  { to: "/app/stress", icon: Zap, key: "stress" },
-  { to: "/app/chaos", icon: Activity, key: "chaos" },
+  { to: "/app/demo", icon: FlaskConical, key: "demo" },
   { to: "/app/runs", icon: Waypoints, key: "runs" },
   { to: "/app/blackbox", icon: Radar, key: "blackbox" },
   { to: "/app/gate", icon: ShieldCheck, key: "gate" },
   { to: "/app/compare", icon: GitCompare, key: "compare" },
-  { to: "/app/demo", icon: FlaskConical, key: "demo" },
+];
+
+const advancedItems: NavItem[] = [
+  { to: "/app/agents", icon: Bot, key: "agents" },
+  { to: "/app/scenarios", icon: Layers3, key: "scenarios" },
+  { to: "/app/stress", icon: Zap, key: "stress" },
+  { to: "/app/chaos", icon: Activity, key: "chaos" },
   { to: "/app/settings", icon: Settings, key: "settings" },
-] as const;
+];
 
 export function Shell() {
   const { t, lang, setLang } = useI18n();
@@ -31,21 +36,30 @@ export function Shell() {
     const id = window.setInterval(tick, 10000);
     return () => window.clearInterval(id);
   }, []);
+  const link = (item: NavItem) => (
+    <NavLink
+      key={item.to}
+      to={item.to}
+      end={item.end ?? false}
+      className={({ isActive }) =>
+        `flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold ${isActive ? "bg-accent text-white" : "text-muted hover:bg-ice hover:text-ink"}`
+      }
+    >
+      <item.icon className="h-4 w-4" />
+      {t.app[item.key]}
+    </NavLink>
+  );
+  const advancedActive = advancedItems.some((item) => location.pathname.startsWith(item.to));
   const nav = (
     <nav className="flex flex-col gap-1">
-      {items.map((item) => (
-        <NavLink
-          key={item.to}
-          to={item.to}
-          end={"end" in item ? item.end : false}
-          className={({ isActive }) =>
-            `flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold ${isActive ? "bg-accent text-white" : "text-muted hover:bg-ice hover:text-ink"}`
-          }
-        >
-          <item.icon className="h-4 w-4" />
-          {t.app[item.key]}
-        </NavLink>
-      ))}
+      {items.map(link)}
+      <details className="group mt-3" open={advancedActive}>
+        <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl px-3 py-2 text-xs font-bold uppercase tracking-wide text-muted hover:text-ink">
+          {t.app.advanced}
+          <ChevronDown className="h-4 w-4 transition group-open:rotate-180" />
+        </summary>
+        <div className="mt-1 flex flex-col gap-1">{advancedItems.map(link)}</div>
+      </details>
     </nav>
   );
   return (

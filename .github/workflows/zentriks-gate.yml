@@ -1,0 +1,70 @@
+# Ejemplo de Zentriks Gate en CI: bloquea el merge/deploy si el agente no resiste chaos.
+#
+# En el demo está pensado así:
+#   - agent=demo-fragile   -> con http_500:0.3 el éxito funcional cae bajo la política y el gate FALLA (exit 1, job rojo).
+#   - agent=demo-resilient -> misma config de chaos, el agente reintenta y el gate PASA (exit 0, job verde).
+# En push se usa demo-resilient; lanza el workflow a mano con demo-fragile para ver el bloqueo.
+# Para tu agente: regístralo en Zentriks y cambia AGENT, SCENARIOS y la política.
+name: zentriks-gate
+
+on:
+  push:
+  workflow_dispatch:
+    inputs:
+      agent:
+        description: "agent_id a evaluar (demo-fragile falla, demo-resilient pasa)"
+        required: true
+        default: demo-fragile
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      AGENT: ${{ github.event.inputs.agent || 'demo-resilient' }}
+      SCENARIOS: order_status,inventory,order_missing
+      CHAOS: http_500:0.3
+      APP_ENV: ci
+      DATABASE_URL: sqlite+aiosqlite:///./data/zentriks.db
+      ALLOWED_TARGETS: 127.0.0.1,localhost
+      DEMO_AGENT_URL: http://127.0.0.1:8081/invoke
+      DEMO_TOOLS_URL: http://127.0.0.1:8082
+      INGEST_URL: http://127.0.0.1:8000/api/v1/ingest/spans
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias
+        run: |
+          pip install -r backend/requirements.txt -r agent-demo/requirements.txt -r tools-demo/requirements.txt
+          pip install -e ./sdk
+
+      - name: Levantar tools-demo, agent-demo y API en segundo plano
+        run: |
+          # Secreto efímero por job: APP_ENV=ci exige un valor distinto del default.
+          export INGEST_SECRET="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          echo "::add-mask::$INGEST_SECRET"
+          mkdir -p data
+          PYTHONPATH=tools-demo nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8082 > data/tools-demo.log 2>&1 &
+          PYTHONPATH=agent-demo nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8081 > data/agent-demo.log 2>&1 &
+          PYTHONPATH=backend nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > data/backend.log 2>&1 &
+
+      - name: Esperar /api/v1/health
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8000/api/v1/health | grep -q '"status":"ok"'; then exit 0; fi
+            sleep 1
+          done
+          echo "El API no quedó sano"; cat data/*.log; exit 1
+
+      - name: Zentriks Gate (falla el job si el gate no es PASS)
+        run: |
+          zentriks gate --agent "$AGENT" --scenarios "$SCENARIOS" --chaos "$CHAOS" \
+            --policy examples/gate_policy.json --max-tasks 30 --vus 5
+
+      - name: Logs de servicios
+        if: always()
+        run: tail -n 50 data/*.log || true

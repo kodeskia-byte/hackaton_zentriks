@@ -740,6 +740,10 @@ export function ComparePage() {
       setError(reason instanceof Error ? reason.message : t.common.error);
     }
   }
+  useEffect(() => {
+    if (params.get("baseline") && params.get("candidate")) void load();
+    // Solo al llegar con parámetros (por ejemplo desde la historia del Demo Lab).
+  }, []);
   return (
     <div className="space-y-4">
       <h1 className="font-display text-3xl font-semibold">{t.app.compare}</h1>
@@ -779,6 +783,9 @@ export function DemoPage() {
   const status = useLoad<{ steps: Record<string, Run | null>; active_run_id: string | null }>("/api/v1/demo/status", refresh);
   const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const navigate = useNavigate();
+  const [story, setStory] = useState<{ step: string; run: Run; gate: string | null }[] | null>(null);
+  const [storyRunning, setStoryRunning] = useState(false);
   useEffect(() => {
     if (!status.data?.active_run_id) return;
     const timer = window.setInterval(() => setRefresh((value) => value + 1), 1500);
@@ -792,6 +799,42 @@ export function DemoPage() {
       setRefresh((value) => value + 1);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t.common.error);
+    }
+  }
+  async function waitRun(id: string): Promise<Run> {
+    for (let attempt = 0; attempt < 360; attempt += 1) {
+      const current = await api<Run>(`/api/v1/runs/${id}`);
+      if (["completed", "failed", "cancelled", "interrupted"].includes(current.status)) return current;
+      await new Promise((resolve) => window.setTimeout(resolve, 500));
+    }
+    throw new Error(`La ejecución ${id} no terminó a tiempo`);
+  }
+  async function runStory() {
+    setError(null);
+    setStoryRunning(true);
+    setStory([]);
+    const done: { step: string; run: Run; gate: string | null }[] = [];
+    try {
+      for (const step of ["baseline", "chaos", "recovery"]) {
+        const created = await api<Run>(`/api/v1/demo/steps/${step}`, { method: "POST" });
+        const finished = await waitRun(created.id);
+        let gate: string | null = null;
+        try {
+          gate = (await api<{ result: string }>(`/api/v1/runs/${finished.id}/gate`)).result;
+        } catch {
+          gate = null;
+        }
+        done.push({ step, run: finished, gate });
+        setStory([...done]);
+        setRefresh((value) => value + 1);
+      }
+      const chaosRun = done.find((item) => item.step === "chaos");
+      const recoveryRun = done.find((item) => item.step === "recovery");
+      if (chaosRun && recoveryRun) navigate(`/app/compare?baseline=${chaosRun.run.id}&candidate=${recoveryRun.run.id}`);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : t.common.error);
+    } finally {
+      setStoryRunning(false);
     }
   }
   async function reset() {
@@ -808,6 +851,23 @@ export function DemoPage() {
       <h1 className="font-display text-3xl font-semibold">{t.app.demo}</h1>
       <p className="text-sm text-muted">Determinista. Cada paso usa el motor real. Sin clave de modelo.</p>
       {error ? <ErrorNote message={error} /> : null}
+      <Card className="space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button onClick={runStory} disabled={storyRunning || Boolean(status.data?.active_run_id)}>{storyRunning ? t.app.storyRunning : t.app.story}</Button>
+          <p className="text-sm text-muted">{t.app.storyHint}</p>
+        </div>
+        {story && story.length ? (
+          <ol className="grid gap-2 md:grid-cols-3">
+            {story.map((item) => (
+              <li key={item.step} className="rounded-lg border border-line p-3 text-sm">
+                <strong className="capitalize">{item.step}</strong>
+                <p className="mt-1">Éxito {pct(item.run.metrics?.functional_success)} · p95 {ms(item.run.metrics?.p95_ms)}</p>
+                <p className="mt-1">Gate {item.gate ? <Badge status={item.gate} /> : t.common.na}</p>
+              </li>
+            ))}
+          </ol>
+        ) : null}
+      </Card>
       <div className="grid gap-3 md:grid-cols-3">
         {steps.map((step) => {
           const current = status.data?.steps[step];
@@ -824,8 +884,8 @@ export function DemoPage() {
         })}
       </div>
       <div className="flex flex-wrap gap-2">
-        <Link to={status.data?.steps.baseline && status.data.steps.recovery ? `/app/compare?baseline=${status.data.steps.baseline.id}&candidate=${status.data.steps.recovery.id}` : "/app/compare"}>
-          <Button variant="ghost">Comparar baseline y recovery</Button>
+        <Link to={status.data?.steps.chaos && status.data.steps.recovery ? `/app/compare?baseline=${status.data.steps.chaos.id}&candidate=${status.data.steps.recovery.id}` : "/app/compare"}>
+          <Button variant="ghost">{t.app.compareStory}</Button>
         </Link>
         <Button variant="ghost" onClick={download}>Descargar sesión</Button>
         <Button variant="danger" onClick={() => setConfirm(true)}>Reset demo</Button>

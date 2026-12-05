@@ -2,13 +2,14 @@
 
 Declarar al inicio que la demo es determinista y que los números salen de la ejecución en vivo.
 
-- 0:00 Problema: un HTTP 200 puede traer un estado de pedido incorrecto.
-- 0:30 Landing en `/` y abrir Demo Lab.
-- 0:55 Ejecutar baseline y chaos, o abrir runs ya terminados y decir que son historial medido.
-- 1:25 Abrir una traza de `order_status`: span de `get_order` en error y evaluación funcional en fail.
-- 1:55 Ejecutar recovery y comparar baseline o chaos contra recovery.
-- 2:25 Mostrar el gate y el comando `python scripts/gate.py --run-id ID --policy examples/gate_policy.json`.
-- 2:45 Cierre: es infraestructura para medir agentes, no una certificación.
+- 0:00 Problema: un HTTP 200 puede traer un estado de pedido incorrecto. Un agente que pasa la demo puede caerse cuando una herramienta falla.
+- 0:20 Abrir Demo Lab y pulsar «Correr historia completa» (baseline → chaos → recovery con el motor real).
+- 0:40 Mientras corre: baseline sin fallos; chaos inyecta HTTP 500 en tools-demo sobre el agente frágil; recovery repite la misma config de chaos con el agente resiliente.
+- 1:10 Leer el gate de cada paso en pantalla: chaos en FAIL, recovery en PASS.
+- 1:25 Z-Compare se abre solo con chaos como base y recovery como candidato. Leer el delta de éxito funcional que muestra la tabla: misma config de chaos, distinto agente.
+- 1:55 Desde Ejecuciones abrir el run de chaos y una traza de `order_status`: span de `get_order` con `chaos=http_500` y evaluación funcional en fail.
+- 2:20 Terminal: `zentriks gate --agent demo-fragile --scenarios order_status,inventory,order_missing --chaos http_500:0.3 --policy examples/gate_policy.json` sale con código 1; con `demo-resilient` sale con 0. Es el paso de CI de `.github/workflows/zentriks-gate.yml`.
+- 2:45 Cierre: para un agente real basta apuntar sus herramientas al chaos-proxy. Es infraestructura para medir agentes, no una certificación.
 
 No fijar un porcentaje en el pitch. Leer el valor que muestra la pantalla.
 Si no hay `LLM_API_KEY`, decir que el modo LLM no está configurado. No presentarlo como un modelo.
