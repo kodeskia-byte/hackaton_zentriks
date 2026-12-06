@@ -172,16 +172,7 @@ async def test_tts_with_key_uses_agent_voice_and_reports_errors(api: AsyncClient
     calls = []
 
     class FakeClient:
-        def __init__(self, *args, **kwargs):
-            pass
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *exc):
-            return False
-
-        async def post(self, url, headers, json):
+        async def post(self, url, headers, json, timeout=None):
             calls.append(url)
             status = 401 if json["text"] == "falla" else 200
             return httpx.Response(status, content=b"ID3audio")
@@ -189,7 +180,9 @@ async def test_tts_with_key_uses_agent_voice_and_reports_errors(api: AsyncClient
     monkeypatch.setenv("ELEVENLABS_API_KEY", "test-key")
     monkeypatch.setenv("ELEVENLABS_VOICE_ID", "")
     monkeypatch.setenv("MEETING_VOICES", "")
-    monkeypatch.setattr(httpx, "AsyncClient", FakeClient)
+    from app.services import http_client
+
+    monkeypatch.setattr(http_client, "shared_client", lambda: FakeClient())
     monkeypatch.setattr(meeting_router, "TTS_CACHE", {})
     get_settings.cache_clear()
     try:

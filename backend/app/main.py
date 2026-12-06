@@ -21,6 +21,7 @@ from app.routers.flows import purge_old_artifacts, router as flows_router
 from app.routers.injection import router as injection_router
 from app.routers.meeting import router as meeting_router
 from app.routers.integrations import router as integrations_router
+from app.services.http_client import close_shared_client
 from app.services.runner import mark_interrupted
 from app.services import api_keys
 from app.services.seed import ensure_seed
@@ -40,6 +41,7 @@ async def lifespan(_app: FastAPI):
     await mark_interrupted()
     purge_old_artifacts()
     yield
+    await close_shared_client()
 
 
 app = FastAPI(

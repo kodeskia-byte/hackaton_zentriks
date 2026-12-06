@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import Settings
 from app.db import get_db
 from app.models.entities import Run
+from app.services.http_client import shared_client
 from app.routers.http import settings_dep
 from app.services.safety import TargetRejected, assert_target_allowed
 from app.services.trace_store import save_spans
@@ -90,14 +91,13 @@ async def _read_limited(request: Request) -> bytes:
 
 
 async def _forward(method: str, url: str, headers: dict, body: bytes) -> tuple[int, bytes, str]:
-    async with httpx.AsyncClient(follow_redirects=False, timeout=UPSTREAM_TIMEOUT_SECONDS) as client:
-        async with client.stream(method, url, headers=headers, content=body or None) as response:
-            data = bytearray()
-            async for chunk in response.aiter_bytes():
-                data.extend(chunk)
-                if len(data) > MAX_BODY_BYTES:
-                    return 502, b'{"error":"upstream_body_too_large"}', "application/json"
-            return response.status_code, bytes(data), response.headers.get("content-type", "application/octet-stream")
+    async with shared_client().stream(method, url, headers=headers, content=body or None, timeout=UPSTREAM_TIMEOUT_SECONDS) as response:
+        data = bytearray()
+        async for chunk in response.aiter_bytes():
+            data.extend(chunk)
+            if len(data) > MAX_BODY_BYTES:
+                return 502, b'{"error":"upstream_body_too_large"}', "application/json"
+        return response.status_code, bytes(data), response.headers.get("content-type", "application/octet-stream")
 
 
 @router.api_route("/{run_id}/{upstream_path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)

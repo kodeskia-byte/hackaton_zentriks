@@ -16,6 +16,13 @@ function Stop-Port([int]$port) {
 }
 
 foreach ($port in 8082, 8081, 8000) { Stop-Port $port }
+# Si un puerto sigue tomado, el health check lo respondería el proceso viejo y parecería que arrancó bien.
+Start-Sleep -Milliseconds 500
+foreach ($port in 8082, 8081, 8000) {
+    $busy = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($busy) { throw "El puerto $port sigue ocupado por el proceso $($busy.OwningProcess). Cerralo (Stop-Process -Id $($busy.OwningProcess) -Force) y volvé a correr el script." }
+}
+Write-Host "Puertos 8000/8081/8082 libres."
 if ($Stop) { Write-Host "Servicios detenidos."; return }
 
 if (-not (Test-Path ".env")) {

@@ -23,6 +23,7 @@ from app.schemas.api import AgentIn, EvaluateIn, IngestIn, PolicyIn, ResetIn, Ru
 from app.services.adapters import invoke_agent
 from app.services.compare import compare_runs
 from app.services.gate import evaluate_policy
+from app.services.http_client import shared_client
 from app.services.event_bus import bus
 from app.services.runner import ActiveRunError, engine, load_agent_snapshot
 from app.services.safety import TargetRejected, assert_target_allowed, csv_cell, redact
@@ -173,8 +174,10 @@ async def health(session: AsyncSession = Depends(get_db), settings: Settings = D
         await session.execute(select(1))
     except Exception:
         database = "down"
-    agent = await _probe(settings.demo_agent_url.rsplit("/", 1)[0] + "/health")
-    tools = await _probe(settings.demo_tools_url.rstrip("/") + "/health")
+    agent, tools = await asyncio.gather(
+        _probe(settings.demo_agent_url.rsplit("/", 1)[0] + "/health"),
+        _probe(settings.demo_tools_url.rstrip("/") + "/health"),
+    )
     overall = "ok" if database == "ok" and agent == "ok" and tools == "ok" else "degraded"
     return {
         "status": overall,
@@ -301,8 +304,7 @@ async def check_agent(agent_id: str, session: AsyncSession = Depends(get_db), se
         "variant": row.variant,
         "seed": 1,
     }
-    async with httpx.AsyncClient(follow_redirects=False) as client:
-        result = await invoke_agent(client, row.endpoint_url, payload, row.headers or {}, row.timeout_ms / 1000)
+    result = await invoke_agent(shared_client(), row.endpoint_url, payload, row.headers or {}, row.timeout_ms / 1000)
     return {
         "ok": bool(result.transport_ok and result.body and result.body.get("task_status") == "completed"),
         "status_code": result.status_code,
@@ -914,9 +916,8 @@ def _reject_sensitive_headers(headers: dict) -> None:
 
 async def _probe(url: str) -> str:
     try:
-        async with httpx.AsyncClient(timeout=1.5, follow_redirects=False) as client:
-            response = await client.get(url)
-            return "ok" if response.status_code < 500 else "down"
+        response = await shared_client().get(url, timeout=1.5)
+        return "ok" if response.status_code < 500 else "down"
     except httpx.HTTPError:
         return "down"
 

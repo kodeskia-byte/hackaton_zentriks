@@ -177,6 +177,7 @@ async def meeting_tts(body: TtsIn, settings: Settings = Depends(settings_dep)):
     from urllib.parse import quote
 
     from app.services.alerts import ELEVENLABS_HOST, ELEVENLABS_KEY_HEADER
+    from app.services.http_client import shared_client
 
     voice = agent_voices(settings).get(body.agent_id)
     if not voice:
@@ -186,12 +187,12 @@ async def meeting_tts(body: TtsIn, settings: Settings = Depends(settings_dep)):
     if audio is None:
         url = f"{ELEVENLABS_HOST}/v1/text-to-speech/{quote(voice, safe='')}?output_format=mp3_44100_64"
         try:
-            async with httpx.AsyncClient(timeout=20, follow_redirects=False) as client:
-                response = await client.post(
-                    url,
-                    headers={ELEVENLABS_KEY_HEADER: settings.elevenlabs_api_key.strip(), "Accept": "audio/mpeg"},
-                    json={"text": body.text, "model_id": settings.elevenlabs_tts_model},
-                )
+            response = await shared_client().post(
+                url,
+                headers={ELEVENLABS_KEY_HEADER: settings.elevenlabs_api_key.strip(), "Accept": "audio/mpeg"},
+                json={"text": body.text, "model_id": settings.elevenlabs_tts_model},
+                timeout=20,
+            )
         except httpx.HTTPError as exc:
             LAST_TTS_ERROR["detail"] = f"ElevenLabs no respondió: {type(exc).__name__}"
             raise HTTPException(502, LAST_TTS_ERROR["detail"]) from exc

@@ -176,7 +176,7 @@ export function MeetingPage() {
     try {
       setBriefing(await api<Briefing>(`/api/v1/meeting/briefing?limit=${limit}`));
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "No se pudo cargar el análisis");
+      setError(meetingError(reason, "No se pudo cargar el análisis"));
     }
   }, [limit]);
 
@@ -306,12 +306,16 @@ export function MeetingPage() {
         return false;
       }
       setVoiceNotice(null);
-      const url = URL.createObjectURL(await response.blob());
+      const blob = await response.blob();
+      // Lo interrumpieron (Esc, mano, nueva pregunta) mientras se descargaba: no reproducir.
+      if (token !== speakToken.current) return true;
+      const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
       audioRef.current = audio;
       let meter = 0;
+      let ctx: AudioContext | null = null;
       try {
-        const ctx = new AudioContext();
+        ctx = new AudioContext();
         const analyser = ctx.createAnalyser();
         analyser.fftSize = 256;
         ctx.createMediaElementSource(audio).connect(analyser);
@@ -323,7 +327,6 @@ export function MeetingPage() {
           meter = requestAnimationFrame(tick);
         };
         tick();
-        audio.addEventListener("ended", () => void ctx.close());
       } catch {
         /* sin Web Audio: el anillo queda fijo */
       }
@@ -334,6 +337,8 @@ export function MeetingPage() {
         audio.play().catch(() => resolve());
       });
       cancelAnimationFrame(meter);
+      // Cerrar siempre: si se interrumpe no hay "ended" y Chrome limita los AudioContext abiertos.
+      void ctx?.close().catch(() => undefined);
       URL.revokeObjectURL(url);
     }
     return true;
@@ -423,7 +428,7 @@ export function MeetingPage() {
     } catch (reason) {
       setAsking(false);
       setFollowups(STARTERS);
-      add({ speaker: "Sistema", text: reason instanceof Error ? reason.message : "No se pudo responder" });
+      add({ speaker: "Sistema", text: meetingError(reason, "No se pudo responder") });
     }
   }
   askRef.current = ask;
@@ -585,7 +590,7 @@ export function MeetingPage() {
       URL.revokeObjectURL(url);
       add({ speaker: "Sistema", text: `Informe generado: ${name}` });
     } catch (reason) {
-      add({ speaker: "Sistema", text: `No se pudo generar el PDF: ${reason instanceof Error ? reason.message : "error"}` });
+      add({ speaker: "Sistema", text: `No se pudo generar el PDF: ${meetingError(reason, "error")}` });
     } finally {
       setExporting(false);
     }
@@ -959,4 +964,16 @@ function Kpi({ label, value }: { label: string; value: string }) {
       <p className="text-[10px] text-slate-400">{label}</p>
     </div>
   );
+}
+
+/** Traduce errores de red a algo accionable: el caso típico es un backend viejo o caído. */
+function meetingError(reason: unknown, fallback: string): string {
+  const message = reason instanceof Error ? reason.message : "";
+  if (/failed to fetch|networkerror|load failed/i.test(message)) {
+    return "No hay conexión con el backend (puerto 8000). Levantá los servicios con .\\scripts\\dev.ps1 y volvé a intentar.";
+  }
+  if (/not found|404/i.test(message)) {
+    return "El backend que está corriendo no tiene la sala de agentes (es una versión anterior). Reinicialo con .\\scripts\\dev.ps1.";
+  }
+  return message || fallback;
 }
