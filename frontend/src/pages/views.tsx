@@ -4,6 +4,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { alertsApi, api, apiStream, type Agent, type AlertEvent, type AlertStatus, type Health, type Meta, type Page, type Run, type Sample, type Scenario, type Span } from "../api/client";
 import { Badge, Button, Card, Empty, ErrorNote, Field, Loading, Metric, PageIntro, controlClass } from "../components/ui";
 import { useI18n } from "../i18n/I18n";
+import { ArchitectureDiagram } from "./ArchitectureDiagram";
 import { ms, num, pct, when } from "../lib/format";
 
 function useLoad<T>(path: string | null, refresh = 0) {
@@ -62,6 +63,7 @@ export function OverviewPage() {
     <div className="space-y-6">
       <h1 className="font-display text-3xl font-semibold">{t.app.overview}</h1>
       <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.overview.body} points={t.guides.overview.points} />
+      <ArchitectureDiagram />
       <Card>
         <h2 className="font-display text-xl font-semibold">{t.guides.mapTitle}</h2>
         <p className="mt-1 text-sm text-muted">{t.guides.mapBody}</p>
