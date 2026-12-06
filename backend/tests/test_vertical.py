@@ -249,6 +249,7 @@ async def test_vertical_flow(api: AsyncClient):
     replayed = await _wait_run(api, replay.json()["id"])
     assert replayed["status"] == "completed"
     assert replayed["metrics"]["tasks_completed"] == 1
+    assert replayed["config"]["replay_of"]["trace_id"] == trace_id
 
     listed = await api.get("/api/v1/scenarios", params={"limit": 1})
     assert listed.json()["total"] >= 3

@@ -1,4 +1,4 @@
-.PHONY: test up down smoke demo dev
+.PHONY: test up down smoke demo dev verify
 
 PY := .venv/bin/python
 
@@ -20,6 +20,10 @@ smoke:
 
 demo:
 	$(PY) scripts/run_demo.py
+
+# Verificación de punta a punta (servicios arriba con `make dev`). DUMMY_URL opcional.
+verify:
+	$(PY) scripts/verify_all.py --out data/verify-report.json $(if $(DUMMY_URL),--dummy-url $(DUMMY_URL),)
 
 # Levanta tools-demo (8082), agent-demo (8081) y backend (8000) en segundo plano y
 # el frontend (5173) en primer plano. Ctrl+C detiene todo. Logs en data/*.log.

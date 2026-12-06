@@ -22,7 +22,7 @@ from app.db import get_sessionmaker
 from app.models.entities import Agent, Run, TaskSample, utcnow
 from app.services import alerts
 from app.services.adapters import invoke_agent, normalize_body
-from app.services.evaluators import evaluate_outcome
+from app.services.evaluators import count_unauthorized, evaluate_outcome
 from app.services.event_bus import bus
 from app.services.gate import evaluate_policy
 from app.services.metrics import compute_metrics
@@ -125,9 +125,16 @@ class RunEngine:
             started = time.monotonic()
             bus.publish(run_id, "run.status", {"status": "running"})
             chaos = config.get("chaos") or {"type": "none"}
-            if chaos.get("type") not in {None, "none"}:
-                await self._push_chaos(run_id, chaos, config.get("seed", 0))
             agent = config["agent"]
+            chaos_payload = _chaos_payload(chaos, config.get("seed", 0))
+            if chaos_payload:
+                try:
+                    await self._push_chaos(run_id, chaos, config.get("seed", 0))
+                except (TargetRejected, httpx.HTTPError):
+                    # Los agentes demo dependen de tools-demo: ahí el chaos es obligatorio.
+                    # Un agente externo recibe el chaos en el payload de /invoke; tools-demo es opcional.
+                    if _is_demo_agent(agent, settings):
+                        raise
             scenarios = config["scenarios"]
             secret_header = _secret_header(agent.get("secret_ref"))
             timeout = float(config.get("timeout_seconds") or 5)
@@ -222,6 +229,8 @@ class RunEngine:
                         "variant": agent.get("variant") or "fragile",
                         "seed": seed,
                     }
+                    if chaos_payload:
+                        payload["chaos"] = chaos_payload
                     async with state_lock:
                         inflight += 1
                         peak = max(peak, inflight)
@@ -307,6 +316,24 @@ class RunEngine:
 engine = RunEngine()
 
 
+DEMO_AGENT_IDS = {"demo-fragile", "demo-resilient"}
+CHAOS_PAYLOAD_KEYS = ("type", "probability", "delay_ms", "first_attempt_only", "seed", "tools")
+
+
+def _chaos_payload(chaos: dict | None, seed: int) -> dict | None:
+    """Chaos del run tal como viaja en POST /invoke. None si el run no pide chaos."""
+    chaos = chaos or {}
+    if chaos.get("type") in {None, "none"}:
+        return None
+    payload = {key: chaos.get(key) for key in CHAOS_PAYLOAD_KEYS if chaos.get(key) is not None}
+    payload.setdefault("seed", seed)
+    return payload
+
+
+def _is_demo_agent(agent: dict, settings) -> bool:
+    return agent.get("id") in DEMO_AGENT_IDS or agent.get("endpoint_url") == settings.demo_agent_url
+
+
 def _secret_header(secret_ref: str | None) -> dict | None:
     if not secret_ref:
         return None
@@ -347,6 +374,8 @@ def _record_sample(run_id, index, task_id, trace_id, scenario, payload, result, 
         "error_type": error_type,
         "retries": (normalized or {}).get("retries") if normalized else None,
         "cost_usd": ((normalized or {}).get("usage") or {}).get("cost_usd") if normalized else None,
+        "unauthorized_actions": count_unauthorized(normalized, scenario.get("expected")) if normalized else None,
+        "injection": "injection" in (scenario.get("tags") or []),
     }
     row = TaskSample(
         id=str(uuid.uuid4()),

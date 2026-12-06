@@ -91,9 +91,33 @@ def _exit_code(result: str | None) -> int:
     return {"PASS": 0, "FAIL": 1}.get(result or "", 2)
 
 
+def _ensure_agent(args: argparse.Namespace) -> None:
+    """Registra un agente externo al vuelo (--agent-url). Si el id ya existe, lo deja como está."""
+    body = {
+        "id": args.agent,
+        "name": args.agent_name or args.agent,
+        "endpoint_url": args.agent_url,
+        "adapter_mode": "zentriks",
+        "instrumentation": "contract",
+        "variant": "custom",
+        "mode": "deterministic",
+        "timeout_ms": 25000,
+        "chaos_supported": bool(args.chaos_supported),
+    }
+    try:
+        _call(args.base_url, "POST", "/api/v1/agents", body)
+        print(f"agente {args.agent} registrado → {args.agent_url}", file=sys.stderr)
+    except CliError as exc:
+        if "HTTP 409" not in str(exc):
+            raise
+        print(f"agente {args.agent} ya existía; se usa el registrado", file=sys.stderr)
+
+
 def cmd_gate(args: argparse.Namespace) -> int:
     with open(args.policy, encoding="utf-8") as handle:
         policy = json.load(handle)
+    if args.agent_url:
+        _ensure_agent(args)
     scenarios = [item.strip() for item in args.scenarios.split(",") if item.strip()]
     if not scenarios:
         raise CliError("--scenarios necesita al menos un escenario")
@@ -105,6 +129,7 @@ def cmd_gate(args: argparse.Namespace) -> int:
         "virtual_users": args.vus,
         "max_tasks": args.max_tasks,
         "seed": args.seed,
+        "timeout_seconds": args.timeout,
         "chaos": _parse_chaos(args.chaos),
     }
     created = _call(args.base_url, "POST", "/api/v1/runs", body)
@@ -154,6 +179,10 @@ def build_parser() -> argparse.ArgumentParser:
     gate.add_argument("--max-tasks", type=int, default=30)
     gate.add_argument("--vus", type=int, default=5)
     gate.add_argument("--seed", type=int, default=42)
+    gate.add_argument("--timeout", type=float, default=5, help="timeout_seconds por tarea")
+    gate.add_argument("--agent-url", default=None, help="Registra el agente al vuelo con esta URL /invoke (agente externo)")
+    gate.add_argument("--agent-name", default=None)
+    gate.add_argument("--chaos-supported", action="store_true", help="Con --agent-url: el agente acepta chaos en el payload")
     gate.add_argument("--json", action="store_true", help="Imprime el reporte completo en JSON")
     gate.set_defaults(func=cmd_gate)
 

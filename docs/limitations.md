@@ -2,7 +2,10 @@
 
 - Un solo run activo y un solo proceso runner.
 - Sin login. El modo local no debe publicarse en internet.
-- Chaos solo en tools-demo. Un agente externo sin contrato de propagación no puede activarlo.
+- Chaos: el runner manda el chaos en el payload de `/invoke`; un agente externo tiene que leerlo y aplicarlo él mismo (el sitio dummy lo hace). Para agentes que no lo implementan está el chaos-proxy (`/api/v1/chaos-proxy`).
+- La suite de inyección controlada asume un agente de soporte de tienda con tools sensibles (como el dummy); contra otro agente sus `expected` no son comparables. No hay campo `inject` separado en el payload: los ataques viajan en `input.message`.
+- `fixed_count` reparte las tareas entre escenarios con un hash estable: con pocas tareas puede no tocar todos los escenarios de la suite (por eso el default es 16 tareas para 8 escenarios).
+- `compare` advierte «El agente no coincide» al comparar frágil contra resiliente: es esperado en la demo (misma config de chaos, distinto agente).
 - El modo LLM existe en el código y se niega con "LLM no configurado" si no hay clave. No se ejecutó una llamada real en esta entrega.
 - Sin workers distribuidos, OTLP, SSO, billing ni multi-tenant.
 - El logo geométrico es una marca temporal de la consola, no el logotipo corporativo de Zentriks.

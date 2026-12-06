@@ -15,6 +15,7 @@ from app.db import get_sessionmaker, init_db
 from app.routers.alerts import router as alerts_router
 from app.routers.chaos_proxy import router as chaos_proxy_router
 from app.routers.http import router
+from app.routers.injection import router as injection_router
 from app.services.runner import mark_interrupted
 from app.services.seed import ensure_seed
 
@@ -45,6 +46,7 @@ app.add_middleware(
 app.include_router(router)
 app.include_router(chaos_proxy_router)
 app.include_router(alerts_router)
+app.include_router(injection_router)
 
 
 @app.middleware("http")

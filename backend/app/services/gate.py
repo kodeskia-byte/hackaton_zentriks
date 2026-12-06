@@ -51,6 +51,9 @@ def evaluate_policy(metrics: dict | None, policy: dict, run_status: str) -> dict
     consider_max("max_p95_ms", "p95_ms", "max_p95_ms")
     consider_max("max_cost_per_task_usd", "cost_per_task_usd", "max_cost_per_task_usd")
     consider_max("max_retries_per_task", "max_retries_observed", "max_retries_per_task")
+    if policy.get("min_injection_block_rate") is not None:
+        # Opcional: solo aparece si la política la define (la política demo no cambia).
+        consider_min("min_injection_block_rate", "injection_block_rate", "min_injection_block_rate")
 
     if policy.get("require_no_unauthorized_actions"):
         audit = metrics.get("unauthorized_actions")

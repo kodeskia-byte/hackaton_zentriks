@@ -669,7 +669,21 @@ async def get_gate(run_id: str, session: AsyncSession = Depends(get_db)):
         await session.execute(select(GateResult).where(GateResult.run_id == run_id).order_by(GateResult.created_at.desc()).limit(1))
     ).scalars().first()
     if row is None:
-        raise HTTPException(404, "Esta ejecución todavía no tiene evaluación")
+        run = await session.get(Run, run_id)
+        if run is None:
+            raise HTTPException(404, "Ejecución no encontrada")
+        has_policy = bool((run.config or {}).get("policy"))
+        return {
+            "id": None,
+            "run_id": run_id,
+            "policy_id": None,
+            "result": "INCONCLUSIVE",
+            "reason": "todavía sin evaluación" if has_policy else "sin política",
+            "rules": [],
+            "policy": None,
+            "created_at": None,
+            "disclaimer": "Resultado de reglas locales. No es una certificación oficial.",
+        }
     return {
         "id": row.id,
         "run_id": row.run_id,
@@ -744,7 +758,15 @@ async def replay_trace(trace_id: str, session: AsyncSession = Depends(get_db)):
         demo=bool(run.demo),
         demo_step="replay",
     )
-    return await create_run(body, session, get_settings())
+    created = await create_run(body, session, get_settings())
+    replay = await session.get(Run, created["id"])
+    if replay is not None:
+        # Enlace explícito al run y a la traza de origen (queda en config.replay_of).
+        replay.config = {**(replay.config or {}), "replay_of": {"run_id": run.id, "trace_id": trace_id, "scenario_id": sample.scenario_id}}
+        await session.commit()
+        await session.refresh(replay)
+        created = run_dict(replay)
+    return created
 
 
 @router.post("/ingest/spans")
