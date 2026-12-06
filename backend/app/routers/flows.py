@@ -279,6 +279,14 @@ async def run_flow(body: FlowRunRequest):
     env = os.environ.copy()
     env["PYTHONPATH"] = str(ROOT / "flows") + os.pathsep + env.get("PYTHONPATH", "")
     env["PYTHONIOENCODING"] = "utf-8"
+    env["ZENTRIKS_URL"] = "http://127.0.0.1:8000"
+    # Asegura que el subprocess tenga el secreto de ingesta (lo carga pydantic-settings desde .env, no desde os.environ)
+    if not env.get("INGEST_SECRET"):
+        try:
+            from app.config import get_settings
+            env["INGEST_SECRET"] = get_settings().ingest_secret
+        except Exception:
+            pass
     if body.base_url:
         env["EXT_BASE_URL"] = body.base_url
 
@@ -303,14 +311,31 @@ async def run_flow(body: FlowRunRequest):
         output = proc.stdout or ""
         if proc.stderr:
             output += "\n" + proc.stderr
+        # Extrae el run_id de la salida
+        import re
+        run_match = re.search(r"run\s+([0-9a-f-]{36})", output, re.IGNORECASE)
+        run_id = run_match.group(1) if run_match else None
+        # Lista artefactos del directorio de salida
+        artifacts = []
+        flows_dir = ROOT / "data" / "flows"
+        if flows_dir.is_dir():
+            # Busca el directorio más reciente del flujo
+            for folder in sorted(flows_dir.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
+                if folder.name.startswith(body.flow_id) and folder.is_dir():
+                    for f in folder.iterdir():
+                        if f.is_file():
+                            artifacts.append({"name": f.name, "bytes": f.stat().st_size})
+                    break
         return {
             "flow_id": body.flow_id,
             "returncode": proc.returncode,
             "output": output[-4000:],
             "status": "passed" if proc.returncode == 0 else "failed",
+            "run_id": run_id,
+            "artifacts": artifacts,
         }
     except subprocess.TimeoutExpired:
-        return {"flow_id": body.flow_id, "returncode": -1, "output": "Timeout: el flujo superó 150 s", "status": "failed"}
+        return {"flow_id": body.flow_id, "returncode": -1, "output": "Timeout: el flujo superó 150 s", "status": "failed", "run_id": None, "artifacts": []}
     except Exception as exc:
-        return {"flow_id": body.flow_id, "returncode": -1, "output": f"Error: {exc}", "status": "failed"}
+        return {"flow_id": body.flow_id, "returncode": -1, "output": f"Error: {exc}", "status": "failed", "run_id": None, "artifacts": []}
 

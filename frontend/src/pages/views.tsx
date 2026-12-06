@@ -1218,6 +1218,7 @@ export function TerminalPage() {
   const [output, setOutput] = useState("");
   const [status, setStatus] = useState<string | null>(null);
   const [runId, setRunId] = useState<string | null>(null);
+  const [artifacts, setArtifacts] = useState<{ name: string; bytes: number }[]>([]);
   const outputRef = useRef<HTMLPreElement>(null);
 
   async function run() {
@@ -1225,16 +1226,16 @@ export function TerminalPage() {
     setOutput("");
     setStatus(null);
     setRunId(null);
+    setArtifacts([]);
     try {
-      const result = await api<{ flow_id: string; returncode: number; output: string; status: string }>("/api/v1/flows/run", {
+      const result = await api<{ flow_id: string; returncode: number; output: string; status: string; run_id: string | null; artifacts: { name: string; bytes: number }[] }>("/api/v1/flows/run", {
         method: "POST",
         body: JSON.stringify({ flow_id: flowId, base_url: baseUrl || null, headed, no_upload: false }),
       });
       setOutput(result.output);
       setStatus(result.status);
-      // Extrae el run_id de la salida ("run <id> en Zentriks")
-      const match = result.output.match(/run\s+([0-9a-f-]{36})/i);
-      if (match) setRunId(match[1]);
+      if (result.run_id) setRunId(result.run_id);
+      if (result.artifacts) setArtifacts(result.artifacts);
       // Dispara refresh en la página de ejecuciones
       window.dispatchEvent(new CustomEvent("zentriks-flow-finished"));
     } catch (reason) {
@@ -1266,6 +1267,19 @@ export function TerminalPage() {
         </label>
         <Button onClick={run} disabled={running || !flowId}>{running ? "Ejecutando..." : "Ejecutar"}</Button>
       </Card>
+      {artifacts.length ? (
+        <Card className="space-y-2">
+          <h2 className="font-semibold text-sm">Artefactos ({artifacts.length})</h2>
+          <ul className="space-y-1 text-xs">
+            {artifacts.map((a) => (
+              <li key={a.name} className="flex items-center justify-between gap-2 rounded-lg bg-ice px-2 py-1">
+                <span className="font-mono break-all">{a.name}</span>
+                <span className="shrink-0 text-muted">{Math.round(a.bytes / 1024)} KB</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
       {output ? (
         <Card className="p-0 overflow-hidden">
           <div className="flex items-center justify-between border-b border-line bg-ice px-3 py-2">
