@@ -709,7 +709,10 @@ export function BlackBoxPage() {
   const list = useLoad<Page<Sample>>(`/api/v1/traces?limit=50${q ? `&q=${encodeURIComponent(q)}` : ""}`);
   return (
     <div className="space-y-4">
-      <h1 className="font-display text-3xl font-semibold">{t.app.blackbox}</h1>
+      <div className="flex items-center gap-3">
+        <img src="/robot1.png" alt="Z-BlackBox" className="h-14 w-14 shrink-0 rounded-xl object-cover shadow-card" />
+        <h1 className="font-display text-3xl font-semibold">{t.app.blackbox}</h1>
+      </div>
       <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.blackbox.body} points={t.guides.blackbox.points} />
       <input aria-label={t.guides.searchTraces} className={controlClass + " w-full sm:max-w-md"} placeholder={t.guides.searchTraces} value={q} onChange={(event) => setQ(event.target.value)} />
       {list.loading ? <Loading label={t.common.loading} /> : null}
