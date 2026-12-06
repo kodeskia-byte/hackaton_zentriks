@@ -9,6 +9,8 @@ name: zentriks-gate
 
 on:
   push:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       agent:
