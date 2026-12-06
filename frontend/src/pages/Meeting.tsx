@@ -1,5 +1,6 @@
 import {
   MoreHorizontal,
+  Pause,
   BarChart3,
   Captions,
   FileDown,
@@ -26,6 +27,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ApiError, api, storedApiKey } from "../api/client";
+import { intent, isUserSpeech, pick } from "../lib/turnTaking";
 import { SharedScreen, type ScreenOverview, type Visual } from "./MeetingScreen";
 
 type MeetingAgent = {
@@ -62,6 +64,11 @@ type Reply = {
   chime: { agent_id: string; agent: string; text: string } | null;
 };
 type Line = { id: number; speaker: string; agentId?: string; text: string };
+// Lo que dice la sala se arma como una charla de varios turnos con un cursor (turno y fragmento),
+// así una interrupción se puede retomar desde la frase que quedó cortada.
+type Segment = { agentId: string; who: string; text: string; screen?: string };
+type Talk = { kind: "presentation" | "answer" | "aside"; segments: Segment[]; seg: number; part: number; logged: number; prefix?: string; followups?: string[] };
+const PART = 220; // fragmentos cortos: al retomar se repite poco
 type Reaction = { id: number; emoji: string; left: number };
 type Layout = "speaker" | "grid";
 
@@ -99,7 +106,9 @@ function pct(value: number | null) {
 
 function sentences(text: string): string[] {
   // Chrome corta utterances largas (~15 s): se lee por oración.
-  return text.match(/[^.!?]+[.!?]*/g)?.map((part) => part.trim()).filter(Boolean) ?? [text];
+  // Corta solo si después del punto hay un espacio: "2.0 s" o "p95" no se parten.
+  const parts = text.split(/(?<=[.!?…])\s+/).map((part) => part.trim()).filter(Boolean);
+  return parts.length ? parts : [text];
 }
 
 function chunks(text: string, max = 550): string[] {
@@ -168,9 +177,21 @@ export function MeetingPage() {
   const micWanted = useRef(false);
   const handRef = useRef(false);
   const speakToken = useRef(0);
+  const talkRef = useRef<Talk | null>(null); // lo que se está diciendo ahora
+  const pausedRef = useRef<Talk | null>(null); // lo que quedó interrumpido y se puede retomar
+  const backlogRef = useRef<Talk | null>(null); // la presentación, en espera mientras se responde una pregunta
+  const askedResume = useRef(false); // el agente preguntó "¿sigo?": un "sí" alcanza
+  const echoRef = useRef({ text: "", until: 0 }); // lo último que dijo un agente, para no tomarlo como la persona
+  const ttsCache = useRef(new Map<string, Promise<Blob | null>>());
+  const tipShown = useRef(false);
+  // Otra pestaña con la sala abierta: cuando una habla, las demás hacen pausa (nunca dos voces encima).
+  const roomChannel = useRef<BroadcastChannel | null>(null);
+  const roomId = useRef(Math.random().toString(36).slice(2));
+  const [paused, setPaused] = useState<string | null>(null); // quién hizo una pausa para escuchar
   const lineId = useRef(0);
   const chatEnd = useRef<HTMLDivElement>(null);
   const askRef = useRef<(question: string) => Promise<void>>(async () => undefined);
+  const interruptRef = useRef<() => void>(() => undefined);
   const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
   const canListen = recognitionCtor() !== null;
 
@@ -246,14 +267,26 @@ export function MeetingPage() {
 
   const add = (line: Omit<Line, "id">) => setTranscript((current) => [...current, { ...line, id: ++lineId.current }]);
 
-  function stopSpeaking() {
+  // Corta la voz sin olvidar lo pendiente (eso lo decide quien llama).
+  function silence() {
     speakToken.current += 1;
     if (canSpeak) window.speechSynthesis.cancel();
     audioRef.current?.pause();
+    talkRef.current = null;
+    echoRef.current.until = Date.now() + 2500;
     setSpeaking(null);
     setCaption(null);
-    setPresenting(false);
     setLevel(0);
+  }
+
+  // Detener del todo: no queda nada para retomar.
+  function stopSpeaking() {
+    silence();
+    pausedRef.current = null;
+    backlogRef.current = null;
+    askedResume.current = false;
+    setPaused(null);
+    setPresenting(false);
   }
 
   // ---------------------------------------------------------------- voz
@@ -298,61 +331,78 @@ export function MeetingPage() {
     });
   }
 
-  async function speakEleven(agentId: string, text: string, token: number): Promise<boolean> {
-    // Voz real (ElevenLabs) con medidor de nivel sobre el audio. false = no se pudo, usar el navegador.
-    for (const part of chunks(text)) {
-      if (token !== speakToken.current) return true;
-      const response = await fetch("/api/v1/meeting/tts", { method: "POST", headers: authHeaders(), body: JSON.stringify({ agent_id: agentId, text: part }) });
-      if (!response.ok) {
-        const detail = await response.json().then((body: { detail?: string }) => body.detail).catch(() => undefined);
-        setVoiceNotice(detail ?? `ElevenLabs HTTP ${response.status}`);
-        return false;
-      }
-      setVoiceNotice(null);
-      const blob = await response.blob();
-      // Lo interrumpieron (Esc, mano, nueva pregunta) mientras se descargaba: no reproducir.
-      if (token !== speakToken.current) return true;
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      audioRef.current = audio;
-      let meter = 0;
-      let ctx: AudioContext | null = null;
-      try {
-        ctx = new AudioContext();
-        const analyser = ctx.createAnalyser();
-        analyser.fftSize = 256;
-        ctx.createMediaElementSource(audio).connect(analyser);
-        analyser.connect(ctx.destination);
-        const buf = new Uint8Array(analyser.frequencyBinCount);
-        const tick = () => {
-          analyser.getByteFrequencyData(buf);
-          setLevel(Math.min(1, buf.reduce((a, b) => a + b, 0) / buf.length / 90));
-          meter = requestAnimationFrame(tick);
-        };
-        tick();
-      } catch {
-        /* sin Web Audio: el anillo queda fijo */
-      }
-      await new Promise<void>((resolve) => {
-        audio.onended = () => resolve();
-        audio.onerror = () => resolve();
-        audio.onpause = () => resolve();
-        audio.play().catch(() => resolve());
+  function fetchTts(agentId: string, text: string): Promise<Blob | null> {
+    const key = `${agentId}|${text}`;
+    const cached = ttsCache.current.get(key);
+    if (cached) return cached;
+    const pending = fetch("/api/v1/meeting/tts", { method: "POST", headers: authHeaders(), body: JSON.stringify({ agent_id: agentId, text }) })
+      .then(async (response) => {
+        if (!response.ok) {
+          const detail = await response.json().then((body: { detail?: string }) => body.detail).catch(() => undefined);
+          setVoiceNotice(detail ?? `ElevenLabs HTTP ${response.status}`);
+          ttsCache.current.delete(key);
+          return null;
+        }
+        setVoiceNotice(null);
+        return response.blob();
+      })
+      .catch(() => {
+        ttsCache.current.delete(key);
+        return null;
       });
-      cancelAnimationFrame(meter);
-      // Cerrar siempre: si se interrumpe no hay "ended" y Chrome limita los AudioContext abiertos.
-      void ctx?.close().catch(() => undefined);
-      URL.revokeObjectURL(url);
+    ttsCache.current.set(key, pending);
+    if (ttsCache.current.size > 40) ttsCache.current.delete(ttsCache.current.keys().next().value as string);
+    return pending;
+  }
+
+  async function speakEleven(agentId: string, text: string, token: number, next?: Segment): Promise<boolean> {
+    // Voz real (ElevenLabs) con medidor de nivel sobre el audio. false = no se pudo, usar el navegador.
+    const blob = await fetchTts(agentId, text);
+    if (!blob) return false;
+    // Lo interrumpieron (mano, voz, Esc) mientras se descargaba: no reproducir.
+    if (token !== speakToken.current) return true;
+    // El fragmento siguiente se pide mientras suena este: sin silencios entre frases.
+    if (next) void fetchTts(next.agentId, next.text);
+    // Una sola voz a la vez: si quedó sonando un audio anterior, se corta antes del nuevo.
+    audioRef.current?.pause();
+    if (canSpeak) window.speechSynthesis.cancel();
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    audioRef.current = audio;
+    let meter = 0;
+    let ctx: AudioContext | null = null;
+    try {
+      ctx = new AudioContext();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      ctx.createMediaElementSource(audio).connect(analyser);
+      analyser.connect(ctx.destination);
+      const buf = new Uint8Array(analyser.frequencyBinCount);
+      const tick = () => {
+        analyser.getByteFrequencyData(buf);
+        setLevel(Math.min(1, buf.reduce((a, b) => a + b, 0) / buf.length / 90));
+        meter = requestAnimationFrame(tick);
+      };
+      tick();
+    } catch {
+      /* sin Web Audio: el anillo queda fijo */
     }
+    await new Promise<void>((resolve) => {
+      audio.onended = () => resolve();
+      audio.onerror = () => resolve();
+      audio.onpause = () => resolve();
+      audio.play().catch(() => resolve());
+    });
+    cancelAnimationFrame(meter);
+    // Cerrar siempre: si se interrumpe no hay "ended" y Chrome limita los AudioContext abiertos.
+    void ctx?.close().catch(() => undefined);
+    URL.revokeObjectURL(url);
     return true;
   }
 
-  async function speak(agentId: string | null, who: string, text: string, token: number) {
-    setSpeaking(agentId ?? "gate");
-    if (agentId) setFocus(agentId);
-    setCaption({ who, text });
-    if (provider === "elevenlabs" && agentId) {
-      const ok = await speakEleven(agentId, text, token).catch(() => false);
+  async function speakPart(agentId: string, text: string, token: number, next?: Segment) {
+    if (provider === "elevenlabs") {
+      const ok = await speakEleven(agentId, text, token, next).catch(() => false);
       if (ok) return;
     }
     await speakBrowser(agentId, text, token);
@@ -365,9 +415,96 @@ export function MeetingPage() {
     setLevel(0);
   }
 
-  async function say(agentId: string, who: string, text: string, token: number) {
-    add({ speaker: who, agentId, text });
-    await speak(agentId, who, text, token);
+  // Dice una charla desde su cursor. false = la interrumpieron (el cursor queda en la frase cortada).
+  async function runTalk(talk: Talk, token: number): Promise<boolean> {
+    talkRef.current = talk;
+    while (talk.seg < talk.segments.length) {
+      const segment = talk.segments[talk.seg];
+      if (talk.logged <= talk.seg) {
+        add({ speaker: segment.who, agentId: segment.agentId, text: segment.text });
+        talk.logged = talk.seg + 1;
+      }
+      if (segment.screen) setScreen(segment.screen);
+      setSpeaking(segment.agentId);
+      setFocus(segment.agentId);
+      const parts = chunks(segment.text, PART);
+      while (talk.part < parts.length) {
+        if (token !== speakToken.current) return false;
+        const text = talk.prefix ? `${talk.prefix} ${parts[talk.part]}` : parts[talk.part];
+        talk.prefix = undefined;
+        setCaption({ who: segment.who, text });
+        roomChannel.current?.postMessage({ speaking: roomId.current });
+        echoRef.current ={ text: `${echoRef.current.text.slice(-300)} ${text}`, until: Infinity };
+        const following = talk.segments[talk.seg + 1];
+        const next: Segment | undefined =
+          talk.part + 1 < parts.length
+            ? { agentId: segment.agentId, who: segment.who, text: parts[talk.part + 1] }
+            : following
+              ? { ...following, text: chunks(following.text, PART)[0] }
+              : undefined;
+        await speakPart(segment.agentId, text, token, next);
+        if (token !== speakToken.current) return false;
+        talk.part += 1;
+      }
+      talk.seg += 1;
+      talk.part = 0;
+    }
+    if (token !== speakToken.current) return false;
+    talkRef.current = null;
+    echoRef.current.until = Date.now() + 2500;
+    finish(token);
+    return true;
+  }
+
+  // Frases cortas de cortesía ("Sí, dime"): no van a la transcripción ni se retoman.
+  async function aside(agentId: string, who: string, text: string) {
+    const token = ++speakToken.current;
+    await runTalk({ kind: "aside", segments: [{ agentId, who, text }], seg: 0, part: 0, logged: 1 }, token);
+  }
+
+  // El agente se calla para escuchar, como haría una persona. Lo que estaba diciendo queda en pausa.
+  function interrupt() {
+    const talk = talkRef.current;
+    if (!talk) return null;
+    const segment = talk.segments[talk.seg];
+    silence();
+    if (talk.kind !== "aside") {
+      pausedRef.current = talk;
+      askedResume.current = false;
+      setPaused(segment?.who ?? "El agente");
+      if (talk.kind === "presentation") setPresenting(false);
+    }
+    return segment ?? null;
+  }
+
+  async function resume() {
+    const talk = pausedRef.current ?? backlogRef.current;
+    if (!talk) return;
+    if (talk === backlogRef.current) backlogRef.current = null;
+    pausedRef.current = null;
+    askedResume.current = false;
+    setPaused(null);
+    lowerHand();
+    silence();
+    const token = ++speakToken.current;
+    talk.prefix = pick(["Bien, como decía.", "Sigo entonces.", "Perfecto, retomo.", "Bueno, continúo."]);
+    if (talk.kind === "presentation") setPresenting(true);
+    if (await runTalk(talk, token)) await afterTalk(talk, token);
+  }
+
+  async function afterTalk(talk: Talk, token: number) {
+    if (token !== speakToken.current) return;
+    if (talk.kind === "presentation") setPresenting(false);
+    if (talk.kind !== "answer") return;
+    setFollowups(talk.followups ?? []);
+    if (backlogRef.current) {
+      // Respondida la pregunta, se ofrece volver a la presentación y se espera la respuesta.
+      pausedRef.current = backlogRef.current;
+      backlogRef.current = null;
+      setPaused("Z-Gate");
+      await aside("gate", "Z-Gate", pick(["¿Sigo con la presentación?", "¿Les parece si continúo con la presentación?", "¿Retomo donde quedamos?"]));
+      askedResume.current = true;
+    }
   }
 
   // ---------------------------------------------------------------- presentación y preguntas
@@ -375,59 +512,66 @@ export function MeetingPage() {
   async function present() {
     if (!briefing) return;
     stopSpeaking();
-    pauseListening();
     setPresenting(true);
     setLayout("speaker");
+    if (canListen && !micWanted.current && !tipShown.current) {
+      tipShown.current = true;
+      add({ speaker: "Sistema", text: "Activá el micrófono (Ctrl+D) para interrumpir hablando, como en una reunión. También podés levantar la mano. Para que sigan, decí «continuá»." });
+    }
     const token = ++speakToken.current;
-    const steps: { id: string; who: string; text: string; screen: string }[] = [
-      { id: "gate", who: "Z-Gate", text: `Bienvenidos a la sala de agentes Z. ${briefing.overview}`, screen: "overview" },
-      ...briefing.agents.map((agent) => ({ id: agent.id, who: agent.name, text: agent.speech, screen: agent.id })),
+    const segments: Segment[] = [
+      { agentId: "gate", who: "Z-Gate", text: `Bienvenidos a la sala de agentes Z. ${briefing.overview}`, screen: "overview" },
+      ...briefing.agents.map((agent) => ({ agentId: agent.id, who: agent.name, text: agent.speech, screen: agent.id })),
     ];
     const recs = briefing.recommendations.slice(0, 3);
-    if (recs.length) steps.push({ id: "gate", who: "Z-Gate", text: "Nuestras recomendaciones principales: " + recs.map((r, i) => `${i + 1}. ${r.text}`).join(" "), screen: "overview" });
-    steps.push({ id: "gate", who: "Z-Gate", text: "Eso es todo. Pueden preguntarnos por micrófono o por el chat, y descargar el informe en PDF.", screen: "overview" });
-    for (const step of steps) {
-      if (token !== speakToken.current) return;
-      if (handRef.current) {
-        // Mano levantada: el anfitrión corta la presentación y da la palabra.
-        setPresenting(false);
-        await say("gate", "Z-Gate", "Veo una mano levantada. Te escucho.", token);
-        finish(token);
-        lowerHand();
-        if (canListen && !micWanted.current) toggleMic();
-        return;
-      }
-      setScreen(step.screen);
-      await say(step.id, step.who, step.text, token);
-    }
-    finish(token);
-    if (token === speakToken.current) setPresenting(false);
-    resumeListening();
+    if (recs.length) segments.push({ agentId: "gate", who: "Z-Gate", text: "Nuestras recomendaciones principales: " + recs.map((r, i) => `${i + 1}. ${r.text}`).join(" "), screen: "overview" });
+    segments.push({ agentId: "gate", who: "Z-Gate", text: "Eso es todo. Pueden preguntarnos por micrófono o por el chat, y descargar el informe en PDF.", screen: "overview" });
+    const talk: Talk = { kind: "presentation", segments, seg: 0, part: 0, logged: 0 };
+    if (await runTalk(talk, token)) await afterTalk(talk, token);
   }
 
   async function ask(question: string) {
     const text = question.trim();
     if (!text || asking) return;
-    stopSpeaking();
-    lowerHand();
+    if (talkRef.current) interrupt(); // escribió o habló mientras un agente hablaba
     add({ speaker: "Tú", text });
+    lowerHand();
+    const pending = pausedRef.current ?? backlogRef.current;
+    const meaning = intent(text, askedResume.current);
+    if (pending && meaning === "resume") {
+      void resume();
+      return;
+    }
+    if (pending && meaning === "decline") {
+      pausedRef.current = null;
+      backlogRef.current = null;
+      askedResume.current = false;
+      setPaused(null);
+      void aside("gate", "Z-Gate", pick(["Perfecto. Quedamos atentos a sus preguntas.", "De acuerdo, lo dejamos ahí."]));
+      return;
+    }
+    if (meaning === "hold") {
+      // "Esperá", "un momento": el agente queda callado escuchando.
+      void aside(byId[focus] ? focus : "gate", byId[focus]?.name ?? "Z-Gate", pick(["Sí, dime.", "Claro, te escucho.", "Sí, adelante."]));
+      return;
+    }
+    // Una pregunta nueva: la presentación queda en espera; una respuesta a medias se descarta.
+    if (pausedRef.current?.kind === "presentation") backlogRef.current = pausedRef.current;
+    pausedRef.current = null;
+    askedResume.current = false;
+    setPaused(null);
+    silence();
     setAsking(true);
     setFollowups([]);
     try {
       const reply = await api<Reply>("/api/v1/meeting/ask", { method: "POST", body: JSON.stringify({ question: text, limit }) });
       setAsking(false);
-      pauseListening();
       const token = ++speakToken.current;
-      setScreen(reply.agent_id);
-      await say(reply.agent_id, reply.agent, reply.text, token);
-      if (reply.chime && token === speakToken.current) {
-        // Otro agente agrega su mirada: una conversación, no un monólogo.
-        setScreen(reply.chime.agent_id);
-        await say(reply.chime.agent_id, reply.chime.agent, reply.chime.text, token);
-      }
-      finish(token);
-      setFollowups(reply.followups ?? []);
-      resumeListening();
+      const segments: Segment[] = [{ agentId: reply.agent_id, who: reply.agent, text: reply.text, screen: reply.agent_id }];
+      // Otro agente agrega su mirada: una conversación, no un monólogo.
+      if (reply.chime) segments.push({ agentId: reply.chime.agent_id, who: reply.chime.agent, text: reply.chime.text, screen: reply.chime.agent_id });
+      const talk: Talk = { kind: "answer", segments, seg: 0, part: 0, logged: 0, followups: reply.followups ?? [] };
+      if (await runTalk(talk, token)) await afterTalk(talk, token);
     } catch (reason) {
       setAsking(false);
       setFollowups(STARTERS);
@@ -435,6 +579,20 @@ export function MeetingPage() {
     }
   }
   askRef.current = ask;
+  interruptRef.current = () => void interrupt();
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel("zentral-meeting-voice");
+    channel.onmessage = (event: MessageEvent<{ speaking?: string }>) => {
+      if (event.data?.speaking && event.data.speaking !== roomId.current && talkRef.current) interruptRef.current();
+    };
+    roomChannel.current = channel;
+    return () => {
+      channel.close();
+      roomChannel.current = null;
+    };
+  }, []);
 
   // ---------------------------------------------------------------- micrófono, cámara, mano, reacciones
 
@@ -445,15 +603,26 @@ export function MeetingPage() {
     recognition.lang = "es-ES";
     recognition.continuous = true;
     recognition.interimResults = true;
+    // El micrófono queda abierto mientras hablan los agentes: si la persona habla encima, el agente se calla.
+    // Lo que se parece a lo que el agente acaba de decir es su propio eco por el parlante y se ignora.
+    const isEcho = (heard: string) => {
+      const echo = echoRef.current;
+      const live = talkRef.current !== null || Date.now() < echo.until;
+      return live && !isUserSpeech(heard, echo.text);
+    };
     recognition.onresult = (event) => {
       let interim = "";
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
         const result = event.results[i];
+        const heard = result[0].transcript;
         if (result.isFinal) {
+          if (isEcho(heard)) continue;
           setHearing("");
-          void askRef.current(result[0].transcript);
-        } else interim += result[0].transcript;
+          void askRef.current(heard);
+        } else interim += heard;
       }
+      if (!interim.trim() || isEcho(interim)) return;
+      if (talkRef.current) interruptRef.current();
       setHearing(interim);
     };
     recognition.onerror = (event) => {
@@ -465,7 +634,7 @@ export function MeetingPage() {
     };
     recognition.onend = () => {
       recognitionRef.current = null;
-      if (micWanted.current && !window.speechSynthesis?.speaking) startRecognition();
+      if (micWanted.current) startRecognition();
     };
     recognitionRef.current = recognition;
     try {
@@ -476,13 +645,8 @@ export function MeetingPage() {
   }
 
   function pauseListening() {
-    // Mientras habla un agente se apaga el micrófono para que no se escuche a sí mismo.
     recognitionRef.current?.abort();
     recognitionRef.current = null;
-  }
-
-  function resumeListening() {
-    if (micWanted.current && !recognitionRef.current) startRecognition();
   }
 
   function toggleMic() {
@@ -524,15 +688,16 @@ export function MeetingPage() {
     const next = !handRef.current;
     handRef.current = next;
     setHand(next);
-    if (next && !presenting && !speaking) {
-      // Sin presentación en curso, la palabra es inmediata.
-      void (async () => {
-        const token = ++speakToken.current;
-        await say("gate", "Z-Gate", "Adelante, te escucho.", token);
-        finish(token);
-        lowerHand();
-        if (canListen && !micWanted.current) toggleMic();
-      })();
+    if (next) {
+      // Mano levantada: quien habla se calla en el acto, da la palabra y espera.
+      const cut = interrupt();
+      const agentId = cut?.agentId ?? (pausedRef.current ? focus : "gate");
+      const who = cut?.who ?? byId[agentId]?.name ?? "Z-Gate";
+      if (canListen && !micWanted.current) toggleMic();
+      void aside(agentId, who, cut ? pick(["Sí, dime.", "Claro, adelante.", "Te escucho."]) : pick(["Adelante, te escucho.", "Sí, dime."]));
+    } else if ((pausedRef.current || backlogRef.current) && !asking) {
+      // Bajó la mano sin preguntar nada: se sigue donde se quedó.
+      void resume();
     }
   }
 
@@ -567,7 +732,8 @@ export function MeetingPage() {
         event.preventDefault();
         toggleHand();
       } else if (event.key === "Escape" && !typing && !document.fullscreenElement) {
-        stopSpeaking();
+        // Esc = "esperá": pausa, no borra lo pendiente.
+        interrupt();
       }
     };
     window.addEventListener("keydown", onKey);
@@ -706,10 +872,15 @@ export function MeetingPage() {
             </div>
           )}
 
-          {captionsOn && (caption || asking) ? (
+          {(captionsOn && (caption || asking)) || (paused && !caption && !asking) ? (
             <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 mx-auto max-w-3xl rounded-xl bg-black/80 px-3 py-2 text-center text-xs leading-relaxed shadow-lg backdrop-blur sm:inset-x-6 sm:bottom-6 sm:px-4 sm:py-3 sm:text-sm">
               {asking ? (
                 <span className="inline-flex items-center gap-2 text-slate-300"><Loader2 size={14} className="animate-spin" /> Los agentes están revisando las ejecuciones…</span>
+              ) : !caption && paused ? (
+                <span className="inline-flex flex-wrap items-center justify-center gap-x-2 text-slate-300">
+                  <Pause size={14} className="text-amber-300" /> <b className="text-slate-100">{paused}</b> hizo una pausa y te escucha.
+                  <span>Decí «continuá», bajá la mano o tocá Continuar.</span>
+                </span>
               ) : (
                 <p className="line-clamp-3">
                   <span className="font-semibold" style={{ color: agents.find((a) => a.name === caption?.who)?.color }}>{caption?.who}: </span>
@@ -740,7 +911,7 @@ export function MeetingPage() {
                 <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 text-sm">
                   {!transcript.length ? (
                     <p className="text-slate-400">
-                      Presioná <b className="text-slate-200">Presentar análisis</b> para que cada agente explique las ejecuciones, o preguntá directamente. Atajos: <kbd className="rounded bg-white/10 px-1">Ctrl+D</kbd> micrófono, <kbd className="rounded bg-white/10 px-1">Ctrl+E</kbd> cámara, <kbd className="rounded bg-white/10 px-1">Ctrl+Alt+H</kbd> mano.
+                      Presioná <b className="text-slate-200">Presentar análisis</b> para que cada agente explique las ejecuciones, o preguntá directamente. Atajos: <kbd className="rounded bg-white/10 px-1">Ctrl+D</kbd> micrófono, <kbd className="rounded bg-white/10 px-1">Ctrl+E</kbd> cámara, <kbd className="rounded bg-white/10 px-1">Ctrl+Alt+H</kbd> mano, <kbd className="rounded bg-white/10 px-1">Esc</kbd> pausa. Si hablás o levantás la mano, el agente se calla; decí «continuá» para que siga.
                     </p>
                   ) : null}
                   {transcript.map((line) => {
@@ -812,6 +983,10 @@ export function MeetingPage() {
         {presenting || speaking ? (
           <button type="button" onClick={stopSpeaking} aria-label="Detener" className="flex h-10 items-center gap-2 rounded-full bg-white/10 px-3 text-sm font-semibold hover:bg-white/20 sm:h-11 sm:px-4">
             <Square size={16} /> <span className="hidden sm:inline">Detener</span>
+          </button>
+        ) : paused ? (
+          <button type="button" onClick={() => void resume()} aria-label="Continuar" className="flex h-10 items-center gap-2 rounded-full bg-accent px-3 text-sm font-semibold hover:bg-accent-2 sm:h-11 sm:px-4">
+            <Play size={16} /> <span className="hidden min-[400px]:inline">Continuar</span>
           </button>
         ) : (
           <button type="button" onClick={() => void present()} disabled={!briefing} aria-label="Presentar análisis" className="flex h-10 items-center gap-2 rounded-full bg-accent px-3 text-sm font-semibold hover:bg-accent-2 disabled:opacity-40 sm:h-11 sm:px-4">
