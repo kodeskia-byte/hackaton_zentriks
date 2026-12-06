@@ -468,6 +468,7 @@ export function RunsPage() {
   const [mode, setMode] = useState("");
   const [since, setSince] = useState("");
   const [until, setUntil] = useState("");
+  const [refresh, setRefresh] = useState(0);
   const agents = useLoad<Page<Agent>>("/api/v1/agents");
   const query = new URLSearchParams({ limit: "50" });
   if (status) query.set("status", status);
@@ -476,7 +477,14 @@ export function RunsPage() {
   if (mode) query.set("mode", mode);
   if (since) query.set("since", since);
   if (until) query.set("until", until);
-  const list = useLoad<Page<Run>>(`/api/v1/runs?${query.toString()}`);
+  const list = useLoad<Page<Run>>(`/api/v1/runs?${query.toString()}`, refresh);
+
+  useEffect(() => {
+    const handler = () => setRefresh((v) => v + 1);
+    window.addEventListener("zentriks-flow-finished", handler);
+    return () => window.removeEventListener("zentriks-flow-finished", handler);
+  }, []);
+
   return (
     <div className="space-y-4">
       <h1 className="font-display text-3xl font-semibold">{t.app.runs}</h1>
@@ -1209,19 +1217,26 @@ export function TerminalPage() {
   const [running, setRunning] = useState(false);
   const [output, setOutput] = useState("");
   const [status, setStatus] = useState<string | null>(null);
+  const [runId, setRunId] = useState<string | null>(null);
   const outputRef = useRef<HTMLPreElement>(null);
 
   async function run() {
     setRunning(true);
     setOutput("");
     setStatus(null);
+    setRunId(null);
     try {
       const result = await api<{ flow_id: string; returncode: number; output: string; status: string }>("/api/v1/flows/run", {
         method: "POST",
-        body: JSON.stringify({ flow_id: flowId, base_url: baseUrl || null, headed, no_upload: true }),
+        body: JSON.stringify({ flow_id: flowId, base_url: baseUrl || null, headed, no_upload: false }),
       });
       setOutput(result.output);
       setStatus(result.status);
+      // Extrae el run_id de la salida ("run <id> en Zentriks")
+      const match = result.output.match(/run\s+([0-9a-f-]{36})/i);
+      if (match) setRunId(match[1]);
+      // Dispara refresh en la página de ejecuciones
+      window.dispatchEvent(new CustomEvent("zentriks-flow-finished"));
     } catch (reason) {
       setOutput(reason instanceof Error ? reason.message : "Error");
       setStatus("failed");
@@ -1255,7 +1270,10 @@ export function TerminalPage() {
         <Card className="p-0 overflow-hidden">
           <div className="flex items-center justify-between border-b border-line bg-ice px-3 py-2">
             <span className="text-xs font-semibold uppercase tracking-wide text-muted">Salida</span>
-            {status ? <Badge status={status} /> : null}
+            <div className="flex items-center gap-2">
+              {status ? <Badge status={status} /> : null}
+              {runId ? <Link to={`/app/runs/${runId}`} className="text-xs font-semibold text-accent hover:underline">Ver run →</Link> : null}
+            </div>
           </div>
           <pre ref={outputRef} className="max-h-96 overflow-auto bg-navy p-4 text-xs leading-relaxed text-ice whitespace-pre-wrap">{output}</pre>
         </Card>
