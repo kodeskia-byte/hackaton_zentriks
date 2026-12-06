@@ -4,7 +4,7 @@ target: ${EXT_BASE_URL}
 read_only: true           # dominio externo: solo lectura siempre, con rate limit
 policy_id: flows-policy
 # Selectores tomados del formulario público /auth/login (id=login-form, username, password, btn-login-submit).
-# /dashboard y /privado/ redirigen a /auth/login sin sesión: sirven para verificar el login y el logout.
+# /dashboard redirige a /auth/login sin sesión: sirve para verificar el login y el logout.
 # Credenciales SOLO desde el entorno (EXT_USER / EXT_PASS en .env). Nunca en este archivo.
 steps:
   - goto: /auth/login
@@ -16,11 +16,6 @@ steps:
   - goto: /dashboard
   - expect_url: {not_contains: /auth/login}
   - screenshot: dashboard
-  - goto: /privado/
-  - expect_url: {not_contains: /auth/login}
-  - screenshot: privado
-  - goto: /privado/
-  - screenshot: privado2
   # /auth/logout solo acepta POST: se usa el botón del formulario; si no aparece, se borran las cookies.
   - logout: {selector: "form[action*='logout'] [type=submit], form[action*='logout'] button", then_goto: /dashboard}
   - expect_url: {contains: /auth/login}

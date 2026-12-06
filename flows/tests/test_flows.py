@@ -14,11 +14,11 @@ from zentriks_flows.model import FlowError, MASK, check_variables, display_args,
 from zentriks_flows.policy import RateLimiter, effective_read_only, host_allowed, validate
 
 DEFINITIONS = Path(__file__).resolve().parents[1] / "definitions"
-ENV = {"FLOWS_ALLOWED_DOMAINS": "127.0.0.1,localhost,zentriks-demo-site.vercel.app", "FLOWS_OWN_TARGETS": "127.0.0.1,localhost"}
+ENV = {"FLOWS_ALLOWED_DOMAINS": "127.0.0.1,localhost,zentriks-demo-site.vercel.app,externo.example.com", "FLOWS_OWN_TARGETS": "127.0.0.1,localhost"}
 
 
 def test_included_definitions_parse_and_validate():
-    env = {**ENV, "DUMMY_URL": "http://127.0.0.1:3000", "EXT_BASE_URL": ""}
+    env = {**ENV, "DUMMY_URL": "http://127.0.0.1:3000", "EXT_BASE_URL": "https://externo.example.com"}
     for path in DEFINITIONS.glob("*.yaml"):
         flow = load_flow(path)
         flow.target = resolve(flow.target, flow, env)
@@ -39,7 +39,7 @@ def test_parser_rejects_unknown_actions_and_bad_ids():
 
 
 def test_secrets_are_resolved_but_never_shown():
-    flow = parse_flow({"id": "s", "target": "", "steps": [{"fill": {"selector": "#p", "text": "${EXT_PASS}", "login": True}}]})
+    flow = parse_flow({"id": "s", "target": "https://externo.example.com", "steps": [{"fill": {"selector": "#p", "text": "${EXT_PASS}", "login": True}}]})
     value = resolve(flow.steps[0].args["text"], flow, {"EXT_PASS": "clave-super-secreta"})
     assert value == "clave-super-secreta"
     assert redact("Timeout escribiendo clave-super-secreta en #p", flow) == f"Timeout escribiendo {MASK} en #p"
@@ -51,9 +51,9 @@ def test_secrets_are_resolved_but_never_shown():
 
 def test_domains_and_schemes():
     allowed = {"127.0.0.1", "externo.example.com"}
-    assert host_allowed("/auth/login", allowed)
+    assert host_allowed("https://externo.example.com/auth/login", allowed)
     assert host_allowed("https://www.externo.example.com/", allowed)
-    assert not host_allowed(".evil.test/", allowed)
+    assert not host_allowed("https://externo.example.com.evil.test/", allowed)
     assert not host_allowed("file:///etc/passwd", allowed)
     assert not host_allowed("javascript:alert(1)", allowed)
     with pytest.raises(FlowError):
@@ -62,7 +62,7 @@ def test_domains_and_schemes():
 
 def test_read_only_rules_for_external_sites():
     own = {"127.0.0.1"}
-    external = parse_flow({"id": "e", "target": "", "read_only": False, "steps": [{"goto": "/"}]})
+    external = parse_flow({"id": "e", "target": "https://externo.example.com", "read_only": False, "steps": [{"goto": "/"}]})
     assert effective_read_only(external, own) is True  # externo: siempre solo lectura
     for steps, message in (
         ([{"click": "#comprar"}], "safe"),
@@ -70,7 +70,7 @@ def test_read_only_rules_for_external_sites():
         ([{"chat": {"send": "hola"}}], "solo lectura"),
         ([{"goto": "/", "destructive": True}], "destructive"),
     ):
-        flow = parse_flow({"id": "e", "target": "", "steps": steps})
+        flow = parse_flow({"id": "e", "target": "https://externo.example.com", "steps": steps})
         with pytest.raises(FlowError) as err:
             validate(flow, ENV)
         assert message in str(err.value)
