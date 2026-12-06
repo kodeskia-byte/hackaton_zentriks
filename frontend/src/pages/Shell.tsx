@@ -182,7 +182,7 @@ export function Shell() {
                 {notes.length ? <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] text-white">{notes.length}</span> : null}
               </button>
               {notesOpen ? (
-                <div className="absolute right-0 z-20 mt-2 w-72 rounded-2xl border border-line bg-white p-3 text-left shadow-lg">
+                <div className="absolute right-0 z-20 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl border border-line bg-white p-3 text-left shadow-lg">
                   <div className="mb-2 flex items-center justify-between">
                     <p className="font-semibold text-ink">{t.app.notifications}</p>
                     <button type="button" className="text-muted" onClick={() => setNotes([])}>{t.app.clearNotes}</button>

@@ -80,7 +80,7 @@ export function OverviewPage() {
       {!stats.loading && (stats.error || !stats.data) ? <ErrorNote message={stats.error || t.common.error} /> : null}
       {stats.data ? (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
             <Metric label={m.agents} value={String(stats.data.agents)} hint={m.agentsHint} />
             <Metric label={m.runs} value={String(stats.data.runs)} hint={m.runsHint} />
             <Metric label={m.success} value={pct(stats.data.last_functional_success)} hint={m.successHint} />
@@ -103,7 +103,7 @@ export function AgentsPage() {
   const list = useLoad<Page<Agent>>("/api/v1/agents");
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-3xl font-semibold">{t.app.agents}</h1>
         <Link to="/app/agents/new"><Button>Nuevo</Button></Link>
       </div>
@@ -114,10 +114,10 @@ export function AgentsPage() {
       {list.data?.items.map((agent) => (
         <Link key={agent.id} to={`/app/agents/${agent.id}`} className="block">
           <Card>
-            <div className="flex items-center justify-between gap-3">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
                 <h2 className="font-semibold">{agent.name}</h2>
-                <p className="text-sm text-muted">{agent.endpoint_url}</p>
+                <p className="truncate text-sm text-muted">{agent.endpoint_url}</p>
               </div>
               <Badge status={agent.mode} />
             </div>
@@ -212,7 +212,7 @@ export function AgentFormPage() {
       <h1 className="font-display text-3xl font-semibold">{id ? form.name || id : "Nuevo agente"}</h1>
       <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.agentForm.body} points={t.guides.agentForm.points} />
       {error ? <ErrorNote message={error} /> : null}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Nombre"><input className={controlClass} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>
         <Field label="URL" hint={t.guides.fields.url}><input className={controlClass} value={form.endpoint_url} onChange={(event) => setForm({ ...form, endpoint_url: event.target.value })} /></Field>
         <Field label="Modo" hint={t.guides.fields.mode}>
@@ -317,17 +317,17 @@ export function ScenariosPage() {
     <div className="space-y-4">
       <h1 className="font-display text-3xl font-semibold">{t.app.scenarios}</h1>
       <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.scenarios.body} points={t.guides.scenarios.points} />
-      <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
+      <div className="grid gap-4 md:grid-cols-[1fr_1fr]">
       <div className="space-y-3">
         {list.loading ? <Loading label={t.common.loading} /> : null}
         {list.data?.items.map((row) => (
           <Card key={row.id}>
-            <div className="flex items-start justify-between gap-3">
-              <button className="text-left" onClick={() => edit(row)}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <button className="min-w-0 text-left" onClick={() => edit(row)}>
                 <h2 className="font-semibold">{row.name}</h2>
                 <p className="text-xs text-muted">{row.id} · v{row.version}</p>
               </button>
-              <div className="flex gap-2">
+              <div className="flex shrink-0 gap-2">
                 <Button variant="ghost" onClick={() => duplicate(row)}>Duplicar</Button>
                 <Button variant="danger" onClick={() => remove(row.id)}>Eliminar</Button>
               </div>
@@ -411,7 +411,7 @@ export function LaunchPage({ chaosFirst = false }: { chaosFirst?: boolean }) {
       <PageIntro label={t.guides.label} how={t.guides.how} body={chaosFirst ? t.guides.chaos.body : t.guides.stress.body} points={chaosFirst ? t.guides.chaos.points : t.guides.stress.points} />
       {chaosBlocked ? <ErrorNote message="Chaos no está integrado en este agente. Hace falta que sus dependencias reciban el run_id, como tools-demo." /> : null}
       {error ? <ErrorNote message={error} /> : null}
-      <Card className="grid gap-4 md:grid-cols-2">
+      <Card className="grid gap-4 sm:grid-cols-2">
         <Field label="Agente" hint={t.guides.fields.agent}>
           <select className={controlClass} value={agentId} onChange={(event) => setAgentId(event.target.value)}>
             {agents.data?.items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -480,22 +480,22 @@ export function RunsPage() {
       <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.runs.body} points={t.guides.runs.points} />
       <p className="text-sm text-muted">{t.guides.runsFilters}</p>
       <div className="flex flex-wrap gap-2">
-        <select aria-label={t.app.filterStatus} className={controlClass + " max-w-[180px]"} value={status} onChange={(event) => setStatus(event.target.value)}>
+        <select aria-label={t.app.filterStatus} className={controlClass + " w-full sm:w-auto sm:max-w-[180px]"} value={status} onChange={(event) => setStatus(event.target.value)}>
           <option value="">{t.app.allStatuses}</option>
           {[["queued", "En cola"], ["running", "En curso"], ["cancelling", "Cancelando"], ["completed", "Terminada"], ["cancelled", "Cancelada"], ["failed", "Fallida"]].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
-        <select aria-label={t.app.agentSelect} className={controlClass + " max-w-[180px]"} value={agentId} onChange={(event) => setAgentId(event.target.value)}>
+        <select aria-label={t.app.agentSelect} className={controlClass + " w-full sm:w-auto sm:max-w-[180px]"} value={agentId} onChange={(event) => setAgentId(event.target.value)}>
           <option value="">{t.app.allAgents}</option>
           {agents.data?.items.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
         </select>
-        <select aria-label={t.app.filterMode} className={controlClass + " max-w-[180px]"} value={mode} onChange={(event) => setMode(event.target.value)}>
+        <select aria-label={t.app.filterMode} className={controlClass + " w-full sm:w-auto sm:max-w-[180px]"} value={mode} onChange={(event) => setMode(event.target.value)}>
           <option value="">{t.app.allModes}</option>
           <option value="fixed_count">Cantidad fija</option>
           <option value="steady">Continua</option>
         </select>
-        <input aria-label={t.app.filterName} className={controlClass + " max-w-xs"} placeholder={t.app.filterName} value={q} onChange={(event) => setQ(event.target.value)} />
-        <input aria-label={t.app.filterFrom} className={controlClass + " max-w-[160px]"} type="date" value={since} onChange={(event) => setSince(event.target.value)} />
-        <input aria-label={t.app.filterTo} className={controlClass + " max-w-[160px]"} type="date" value={until} onChange={(event) => setUntil(event.target.value)} />
+        <input aria-label={t.app.filterName} className={controlClass + " w-full sm:w-auto sm:max-w-xs"} placeholder={t.app.filterName} value={q} onChange={(event) => setQ(event.target.value)} />
+        <input aria-label={t.app.filterFrom} className={controlClass + " w-full sm:w-auto sm:max-w-[160px]"} type="date" value={since} onChange={(event) => setSince(event.target.value)} />
+        <input aria-label={t.app.filterTo} className={controlClass + " w-full sm:w-auto sm:max-w-[160px]"} type="date" value={until} onChange={(event) => setUntil(event.target.value)} />
       </div>
       {list.loading ? <Loading label={t.common.loading} /> : null}
       {list.error ? <ErrorNote message={list.error} /> : null}
@@ -510,7 +510,7 @@ function RunTable({ runs, caption }: { runs: Run[]; caption?: string }) {
     <div className="space-y-2">
       {caption ? <p className="text-sm text-muted">{caption}</p> : null}
       <div className="overflow-auto rounded-card border border-line bg-white">
-      <table className="w-full text-left text-sm">
+      <table className="w-full min-w-[520px] text-left text-sm">
           <thead className="text-xs uppercase text-muted">
             <tr>
               <th className="p-3">Nombre</th>
@@ -645,7 +645,7 @@ export function RunDetailPage() {
       {run.data.error ? <ErrorNote message={run.data.error} /> : null}
       {!metrics ? <Empty title={t.common.empty} /> : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
             <Metric label={t.guides.metrics.success} value={pct(metrics.functional_success)} hint={t.guides.metrics.successHint} />
             <Metric label={t.guides.metrics.p95} value={ms(metrics.p95_ms)} hint={t.guides.metrics.p95Hint} />
             <Metric label={t.guides.metrics.throughput} value={num(metrics.throughput_per_s)} hint={t.guides.metrics.throughputHint} />
@@ -680,7 +680,7 @@ export function RunDetailPage() {
       )}
       <Card className="overflow-auto">
         <p className="mb-3 text-sm text-muted">{t.guides.runSamples}</p>
-        <table className="w-full text-left text-sm">
+        <table className="w-full min-w-[560px] text-left text-sm">
           <thead className="text-xs uppercase text-muted"><tr><th>#</th><th>Escenario</th><th>HTTP</th><th>Funcional</th><th>Latencia</th><th>Error</th></tr></thead>
           <tbody>
             {samples.data?.items.map((sample) => (
@@ -708,15 +708,15 @@ export function BlackBoxPage() {
     <div className="space-y-4">
       <h1 className="font-display text-3xl font-semibold">{t.app.blackbox}</h1>
       <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.blackbox.body} points={t.guides.blackbox.points} />
-      <input aria-label={t.guides.searchTraces} className={controlClass + " max-w-md"} placeholder={t.guides.searchTraces} value={q} onChange={(event) => setQ(event.target.value)} />
+      <input aria-label={t.guides.searchTraces} className={controlClass + " w-full sm:max-w-md"} placeholder={t.guides.searchTraces} value={q} onChange={(event) => setQ(event.target.value)} />
       {list.loading ? <Loading label={t.common.loading} /> : null}
       {list.data && list.data.items.length === 0 ? <Empty title={t.common.empty} /> : null}
       <div className="space-y-2">
         {list.data?.items.map((sample) => (
           <Link key={sample.trace_id + sample.task_index} to={`/app/blackbox/${sample.trace_id}`} className="block">
             <Card>
-              <div className="flex items-center justify-between gap-3 text-sm">
-                <span className="font-mono text-xs">{sample.trace_id}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <span className="font-mono text-xs break-all">{sample.trace_id}</span>
                 <span>{sample.scenario_id}</span>
                 <Badge status={sample.functional_pass === false ? "fail" : sample.status} />
               </div>
@@ -750,7 +750,7 @@ export function TracePage() {
   const width = Math.max(1, ...spans.map((span) => (Date.parse(span.start_time) || origin) - origin + (span.duration_ms || 1)));
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="font-display text-2xl font-semibold">Traza</h1>
         <Button variant="ghost" onClick={replay}>Replay sandbox</Button>
       </div>
@@ -760,7 +760,7 @@ export function TracePage() {
       <Card className="space-y-3">
         {spans.length === 0 ? <p className="text-sm text-muted">Sin spans internos. Esta ejecución solo tiene métricas black-box.</p> : spans.map((span) => (
           <div key={span.id}>
-            <div className="mb-1 flex justify-between text-xs"><span>{span.name} · {span.type} · intento {span.attempt}</span><span>{ms(span.duration_ms)}</span></div>
+            <div className="mb-1 flex flex-wrap justify-between gap-1 text-xs"><span>{span.name} · {span.type} · intento {span.attempt}</span><span>{ms(span.duration_ms)}</span></div>
             <div className="h-3 rounded-full bg-ice">
               <div className={`h-3 rounded-full ${span.status === "error" ? "bg-danger" : "bg-accent"}`} style={{ width: `${Math.max(4, ((span.duration_ms || 1) / width) * 100)}%`, marginLeft: `${(((Date.parse(span.start_time) || origin) - origin) / width) * 100}%` }} />
             </div>
@@ -768,7 +768,7 @@ export function TracePage() {
           </div>
         ))}
       </Card>
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <Card><h2 className="font-semibold">Hechos</h2><p className="mt-1 text-xs text-muted">{t.guides.traceFacts}</p><ul className="mt-2 list-disc pl-4 text-sm text-muted">{trace.data.diagnosis.facts.map((item) => <li key={item}>{item}</li>)}</ul></Card>
         <Card><h2 className="font-semibold">Hipótesis</h2><p className="mt-1 text-xs text-muted">{t.guides.traceGuess}</p><ul className="mt-2 list-disc pl-4 text-sm text-muted">{trace.data.diagnosis.inferences.map((item) => <li key={item}>{item}</li>)}</ul></Card>
         <Card><h2 className="font-semibold">Qué revisar</h2><p className="mt-1 text-xs text-muted">{t.guides.traceNext}</p><ul className="mt-2 list-disc pl-4 text-sm text-muted">{trace.data.diagnosis.actions.map((item) => <li key={item}>{item}</li>)}</ul></Card>
@@ -808,7 +808,7 @@ export function GatePage() {
       <h1 className="font-display text-3xl font-semibold">{t.app.gate}</h1>
       <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.gate.body} points={t.guides.gate.points} />
       {error ? <ErrorNote message={error} /> : null}
-      <Card className="grid gap-3 md:grid-cols-2">
+      <Card className="grid gap-3 sm:grid-cols-2">
         <Field label="Política" hint={t.guides.fields.policy}>
           <select className={controlClass} value={policyId} onChange={(event) => setPolicyId(event.target.value)}>
             {policies.data?.items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -984,7 +984,7 @@ export function ComparePage() {
       <h1 className="font-display text-3xl font-semibold">{t.app.compare}</h1>
       <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.compare.body} points={t.guides.compare.points} />
       {error ? <ErrorNote message={error} /> : null}
-      <Card className="grid gap-3 md:grid-cols-2">
+      <Card className="grid gap-3 sm:grid-cols-2">
         <Field label="Base" hint={t.guides.fields.baseline}><select className={controlClass} value={baseline} onChange={(event) => setBaseline(event.target.value)}>{runOptions(runs.data)}</select></Field>
         <Field label="Candidato" hint={t.guides.fields.candidate}><select className={controlClass} value={candidate} onChange={(event) => setCandidate(event.target.value)}>{runOptions(runs.data)}</select></Field>
         <Button onClick={load} disabled={!baseline || !candidate}>Comparar</Button>
@@ -993,7 +993,8 @@ export function ComparePage() {
         <Card className="space-y-3">
           {report.warnings.map((warning) => <p key={warning} className="text-sm text-warn">{warning}</p>)}
           <p className="text-sm text-muted">{t.guides.compareTable}</p>
-          <table className="w-full text-left text-sm">
+          <div className="overflow-auto">
+          <table className="w-full min-w-[480px] text-left text-sm">
             <thead><tr><th>Qué se compara</th><th>Base</th><th>Candidato</th><th>Δ</th><th>Δ%</th></tr></thead>
             <tbody>
               {Object.entries(report.deltas).map(([key, value]) => (
@@ -1007,6 +1008,7 @@ export function ComparePage() {
               ))}
             </tbody>
           </table>
+          </div>
           <Button variant="ghost" onClick={() => downloadJson("compare.json", report)}>Exportar JSON</Button>
         </Card>
       ) : null}
@@ -1094,7 +1096,7 @@ export function DemoPage() {
           <p className="text-sm text-muted">{t.app.storyHint}</p>
         </div>
         {story && story.length ? (
-          <ol className="grid gap-2 md:grid-cols-3">
+          <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {story.map((item) => (
               <li key={item.step} className="rounded-lg border border-line p-3 text-sm">
                 <strong>{t.guides.demoSteps[item.step as "baseline" | "chaos" | "recovery"].title}</strong>
@@ -1105,7 +1107,7 @@ export function DemoPage() {
           </ol>
         ) : null}
       </Card>
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {steps.map((step) => {
           const current = status.data?.steps[step];
           return (

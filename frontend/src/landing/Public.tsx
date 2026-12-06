@@ -67,7 +67,7 @@ export function PublicLayout() {
       </header>
       <Outlet />
       <footer className="border-t border-[#E6EEF8] px-4 py-8 text-sm text-[#7A8699]">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 md:flex-row md:items-start md:justify-between">
+        <div className="mx-auto flex max-w-6xl flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <Logo />
             <p className="mt-2 max-w-sm">{t.footer.note}</p>
@@ -116,7 +116,7 @@ export function HomePage() {
   ];
   return (
     <main>
-      <section id="product" className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 md:grid-cols-2">
+      <section id="product" className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 sm:grid-cols-2">
         <div>
           <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-accent-soft">{t.hero.eyebrow}</p>
           <h1 className="mt-3 font-display text-4xl font-semibold leading-tight text-ink md:text-5xl">{t.hero.title}</h1>
@@ -164,7 +164,7 @@ export function HomePage() {
       <section id="tools" className="mx-auto max-w-6xl px-4 py-8">
         <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-accent-soft">{t.ecosystem.eyebrow}</p>
         <h2 className="mt-2 font-display text-3xl font-semibold">{t.ecosystem.title}</h2>
-        <div className="mt-6 grid gap-4 md:grid-cols-3">
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {toolOrder.map((slug) => (
             <Link key={slug} to={slug === "demo" ? "/tools/demo" : `/tools/${slug}`} className="rounded-card border border-line bg-white p-5 shadow-card hover:border-accent/40">
               <h3 className="font-display text-xl font-semibold">{tools[slug].name}</h3>
@@ -177,7 +177,7 @@ export function HomePage() {
       <section id="how" className="mx-auto max-w-6xl px-4 py-8">
         <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-accent-soft">{t.how.eyebrow}</p>
         <h2 className="mt-2 font-display text-3xl font-semibold">{t.how.title}</h2>
-        <ol className="mt-6 grid gap-4 md:grid-cols-5">
+        <ol className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {t.how.steps.map((step, index) => (
             <li key={step} className="rounded-card border border-line bg-white p-4">
               <span className="grid h-7 w-7 place-items-center rounded-full bg-accent/10 text-xs font-extrabold text-accent-soft">{index + 1}</span>
@@ -193,7 +193,7 @@ export function HomePage() {
         <p className="mt-3 max-w-3xl text-muted">{t.caseStudy.body}</p>
         <p className="mt-3 text-sm font-semibold text-accent">{t.caseStudy.tag}</p>
       </section>
-      <section className="mx-auto grid max-w-6xl gap-6 px-4 py-8 md:grid-cols-2">
+      <section className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:grid-cols-2">
         <div>
           <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-accent-soft">{t.architecture.eyebrow}</p>
           <h2 className="mt-2 font-display text-3xl font-semibold">{t.architecture.title}</h2>
@@ -233,7 +233,7 @@ export function HomePage() {
       <section className="mx-auto max-w-6xl px-4 py-8">
         <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-accent-soft">{t.usecases.eyebrow}</p>
         <h2 className="mt-2 font-display text-3xl font-semibold">{t.usecases.title}</h2>
-        <ul className="mt-4 grid gap-3 md:grid-cols-4">
+        <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {t.usecases.items.map((item) => (
             <li key={item} className="rounded-card border border-line bg-white px-4 py-5 text-sm font-semibold">
               {item}
@@ -247,7 +247,7 @@ export function HomePage() {
         <p className="mt-3 max-w-3xl text-muted">{t.security.body}</p>
       </section>
       <section className="mx-auto mb-16 max-w-6xl px-4">
-        <div className="rounded-card border border-line bg-white px-6 py-8 shadow-card md:flex md:items-center md:justify-between">
+        <div className="rounded-card border border-line bg-white px-6 py-8 shadow-card sm:flex sm:items-center sm:justify-between">
           <div>
             <h2 className="font-display text-3xl font-semibold">{t.closing.title}</h2>
             <p className="mt-2 text-muted">{t.closing.body}</p>
@@ -268,7 +268,7 @@ export function ToolsPage() {
     <main className="mx-auto max-w-6xl px-4 py-12">
       <h1 className="font-display text-4xl font-semibold">{t.toolsPage.title}</h1>
       <p className="mt-3 text-muted">{t.toolsPage.intro}</p>
-      <div className="mt-8 grid gap-4 md:grid-cols-2">
+      <div className="mt-8 grid gap-4 sm:grid-cols-2">
         {toolOrder.map((slug) => (
           <Link key={slug} to={`/tools/${slug}`} className="rounded-card border border-line bg-white p-5 shadow-card">
             <h2 className="font-display text-2xl font-semibold">{tools[slug].name}</h2>
