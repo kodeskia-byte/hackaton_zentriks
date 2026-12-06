@@ -1,0 +1,196 @@
+ZENTRAL AGENT — PRESENTACIÓN HACK INFRA FUTURO 2026
+Guion para la PPT + demo en vivo (3 minutos)
+=====================================================================
+
+Lo que piden en la entrega:
+  01  Pitch del proyecto con una presentación de apoyo (link público: Google Slides, web, etc.)
+  02  El flujo principal funcionando de principio a fin (si toma menos de 1 minuto: en vivo)
+  03  Por qué el proyecto es técnicamente complejo y no trivial (sin mostrar código)
+
+Nuestro flujo principal (Demo Lab) corre completo en ~10 segundos -> lo mostramos EN VIVO.
+
+Reparto del tiempo:
+  0:00 - 0:50  Pitch (diapositivas 1 a 4)
+  0:50 - 2:10  Demo en vivo (diapositiva 5 + consola)
+  2:10 - 2:50  Complejidad técnica (diapositivas 6 y 7)
+  2:50 - 3:00  Cierre (diapositiva 8)
+
+
+=====================================================================
+DIAPOSITIVA 1 — PORTADA
+=====================================================================
+Título:     Zentral Agent
+Subtítulo:  Prueba tus agentes de IA antes de que fallen en producción.
+Pie:        Equipo Zentral Agent · Hack Infra Futuro 2026
+Visual:     Los 5 robots Z en fila (frontend/public/agents/z-*.jpg)
+
+Lo que se dice (10 s):
+  "Somos Zentral Agent: una plataforma de infraestructura para probar
+   agentes de IA como se prueba cualquier sistema crítico, antes de
+   dejarlos atender a usuarios reales."
+
+
+=====================================================================
+DIAPOSITIVA 2 — EL PROBLEMA
+=====================================================================
+Título:  Un HTTP 200 no significa que la tarea se completó.
+
+Puntos:
+  - Las empresas están poniendo agentes de IA a atender clientes,
+    consultar pedidos y operar herramientas.
+  - Una demo responde bien con un usuario. En producción hay
+    concurrencia, APIs que fallan y latencias que se disparan.
+  - Hoy casi nadie mide si el agente CUMPLIÓ la tarea bajo presión:
+    se mira si el servidor respondió, no si la respuesta era correcta.
+
+Lo que se dice (15 s):
+  "El problema: un agente puede contestar 200 OK y aun así dar el
+   pedido equivocado. Y cuando una herramienta interna falla, muchos
+   agentes se caen sin reintentar. Eso hoy se descubre en producción."
+
+
+=====================================================================
+DIAPOSITIVA 3 — LA SOLUCIÓN
+=====================================================================
+Título:  Un laboratorio de confiabilidad con 5 agentes especialistas
+
+Puntos (uno por robot, con su foto y color):
+  - Z-Stress    (azul)     Carga real con usuarios concurrentes: p50, p95, p99, throughput.
+  - Z-Chaos     (rojo)     Inyecta fallas controladas en las herramientas del agente (HTTP 500, latencia, timeouts).
+  - Z-BlackBox  (celeste)  Caja negra: traza cada paso de cada tarea y explica dónde y por qué falló.
+  - Z-Gate      (verde)    Política de producción: veredicto PASS / FAIL / INCONCLUSIVE con reglas medibles.
+  - Z-Compare   (violeta)  Compara dos versiones del agente y dice cuál es mejor y por cuánto.
+
+Lo que se dice (15 s):
+  "Zentral Agent somete al agente a carga, le rompe las herramientas a
+   propósito, registra cada paso y al final decide con reglas claras si
+   está listo para producción."
+
+
+=====================================================================
+DIAPOSITIVA 4 — QUÉ LO HACE DISTINTO
+=====================================================================
+Puntos:
+  - Mide éxito FUNCIONAL (la respuesta correcta), no solo transporte.
+  - Caos reproducible: misma semilla = mismas fallas = comparación justa.
+  - Sala de agentes estilo Meet: los 5 robots explican los resultados
+    en voz alta (ElevenLabs), responden preguntas y generan un informe PDF.
+  - Prueba también flujos web reales con Playwright (catálogo, carrito,
+    checkout, chat, búsqueda) en modo solo lectura.
+  - Local-first: corre en la intranet de la empresa, sin enviar datos afuera.
+
+Lo que se dice (10 s):
+  "Y no es un dashboard más: los propios agentes Z te explican el
+   resultado, por voz, y te dejan el informe listo."
+
+
+=====================================================================
+DIAPOSITIVA 5 — DEMO EN VIVO (flujo principal de punta a punta)
+=====================================================================
+Título:  Demo: del agente frágil al agente listo para producción
+
+Pasos en pantalla (abrir http://127.0.0.1:5173/app/demo):
+  1. BASELINE  -> agente "frágil" sin fallas.
+                  Resultado: 100 % éxito, p95 ~250 ms, Gate PASS.
+                  "Parece listo..."
+  2. CHAOS     -> mismo agente, 30 % de errores HTTP 500 en sus herramientas.
+                  Resultado: éxito cae a 47 %, Gate FAIL.
+                  "...pero en cuanto falla una API, se cae."
+  3. RECOVERY  -> versión "resiliente" (reintentos con backoff), mismo caos.
+                  Resultado: 100 % éxito, Gate PASS.
+                  Z-Compare: 53 puntos mejor en éxito funcional.
+  4. Abrir Z-BlackBox en una tarea fallida: se ve el span que falló,
+     el error http_5xx y que no hubo reintento.
+  5. Abrir la Sala de agentes (/app/meeting) -> "Presentar análisis":
+     los robots explican por voz. Preguntar "¿Qué recomiendan?".
+     Descargar "Informe PDF".
+
+Lo que se dice (80 s, mientras corre):
+  "Lanzamos 30 tareas con 5 usuarios concurrentes. Sin fallas, el agente
+   aprueba. Ahora Z-Chaos rompe el 30 % de las llamadas a sus
+   herramientas: el éxito cae a 47 % y Z-Gate lo bloquea. Z-BlackBox nos
+   muestra exactamente dónde: la herramienta devolvió 500 y el agente no
+   reintentó. Probamos la versión resiliente con el mismo caos, la misma
+   semilla: 100 %, aprobada. Y en la sala, los agentes Z nos explican
+   todo y nos dejan el informe."
+
+Plan B si falla la red o el equipo:
+  - Tener abierto un informe PDF ya generado y capturas de cada paso.
+  - Todo corre local (no depende de internet), salvo la voz ElevenLabs:
+    sin ella, la sala usa la voz del navegador automáticamente.
+
+
+=====================================================================
+DIAPOSITIVA 6 — POR QUÉ ES TÉCNICAMENTE COMPLEJO (1/2)
+=====================================================================
+Título:  No es un script de carga: es un laboratorio completo
+
+Puntos:
+  - Motor de carga asíncrono propio: usuarios virtuales concurrentes,
+    rampa, límite de tareas, cancelación y varias ejecuciones en paralelo
+    sin interferir entre ellas.
+  - Caos determinista por ejecución: la falla se decide por hash
+    (semilla + escenario + tarea + intento). Es reproducible y aislada
+    por run, así dos pruebas simultáneas no se contaminan.
+  - Evaluación funcional: cada respuesta se compara contra lo esperado
+    (campos exactos, estado de la tarea y herramientas permitidas),
+    además de medir latencia percentil y throughput.
+  - Trazas distribuidas: el agente reporta spans de cada paso; se
+    reconstruye el árbol de la tarea y se genera un diagnóstico con
+    hechos medidos, no inventados.
+
+Lo que se dice (20 s):
+  "Construimos el motor de carga, el inyector de caos determinista, el
+   evaluador funcional y el sistema de trazas desde cero."
+
+
+=====================================================================
+DIAPOSITIVA 7 — POR QUÉ ES TÉCNICAMENTE COMPLEJO (2/2)
+=====================================================================
+Puntos:
+  - Gate con política configurable: mínimo de tareas evaluadas,
+    cobertura, éxito funcional, p95 máximo, costo por tarea, reintentos
+    y acciones no autorizadas. Separa FAIL de INCONCLUSIVE.
+  - Flujos web reales con Playwright, con política de solo lectura
+    (no compra ni envía formularios reales) y artefactos (capturas,
+    traza) por ejecución; salida en vivo en una terminal web.
+  - Sala de agentes: análisis determinista de las métricas, respuesta a
+    preguntas por voz (reconocimiento de voz + ElevenLabs con una voz
+    por agente) e informe PDF con gráficos y transcripción.
+  - Seguridad e infraestructura: API keys con scopes, webhooks firmados
+    HMAC, protección anti-SSRF, alertas por llamada telefónica (Twilio /
+    ElevenLabs), despliegue offline en intranet con Docker.
+  - Calidad: 62 tests de backend + tests de herramientas, agente, SDK,
+    flujos y frontend; CI en GitHub Actions; smoke test de punta a punta.
+
+Lo que se dice (20 s):
+  "Y alrededor: un gate de producción, pruebas de navegador reales,
+   alertas, seguridad y una sala donde la IA te explica sus propios
+   resultados. Todo con más de 80 tests automatizados."
+
+
+=====================================================================
+DIAPOSITIVA 8 — CIERRE
+=====================================================================
+Título:  Zentral Agent: confianza medible antes de producción.
+
+Puntos:
+  - Para equipos que ponen agentes de IA frente a clientes.
+  - Se integra con un contrato HTTP simple o con el SDK.
+  - Corre local o en la intranet: los datos no salen de la empresa.
+
+Lo que se dice (10 s):
+  "Zentral Agent convierte 'parece que funciona' en un veredicto
+   medible. Gracias."
+
+
+=====================================================================
+CHECKLIST ANTES DE PRESENTAR
+=====================================================================
+  [ ] Levantar todo:  powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1
+  [ ] Ver que la consola diga "Servicios locales" en verde.
+  [ ] ELEVENLABS_API_KEY en .env (la sala dice "voz ElevenLabs" arriba).
+  [ ] Correr el Demo Lab una vez antes (para que la sala tenga datos).
+  [ ] Subir el volumen y probar el micrófono en Chrome o Edge.
+  [ ] Tener a mano un PDF generado y capturas como plan B.
+  [ ] Publicar la PPT con link público (Google Slides) para la entrega.

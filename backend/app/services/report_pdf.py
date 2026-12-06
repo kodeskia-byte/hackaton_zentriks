@@ -202,7 +202,7 @@ def _footer(canvas, doc) -> None:
     canvas.line(20 * mm, 14 * mm, A4[0] - 20 * mm, 14 * mm)
     canvas.setFont("Helvetica", 8)
     canvas.setFillColor(MUTED)
-    canvas.drawString(20 * mm, 10 * mm, "Zentriks · Sala de agentes Z · Resultado de reglas locales, no es una certificación")
+    canvas.drawString(20 * mm, 10 * mm, "Zentral Agent · Sala de agentes Z · Resultado de reglas locales, no es una certificación")
     canvas.drawRightString(A4[0] - 20 * mm, 10 * mm, f"Página {doc.page}")
     canvas.restoreState()
 
@@ -210,7 +210,7 @@ def _footer(canvas, doc) -> None:
 def build_report(briefing: dict, transcript: list[dict] | None = None) -> bytes:
     s = _styles()
     buffer = BytesIO()
-    doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm, topMargin=18 * mm, bottomMargin=20 * mm, title="Informe de la sala de agentes Z", author="Zentriks")
+    doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=20 * mm, rightMargin=20 * mm, topMargin=18 * mm, bottomMargin=20 * mm, title="Informe de la sala de agentes Z", author="Zentral Agent")
     summary = briefing["summary"]
     story: list = [
         _p("Informe de la sala de agentes Z", s["title"]),

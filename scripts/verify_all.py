@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verifica de punta a punta cada módulo de Zentriks contra servicios ya levantados (`make dev`).
+"""Verifica de punta a punta cada módulo de Zentral Agent contra servicios ya levantados (`make dev`).
 
 Módulos: Stress, Chaos, Inyección controlada, BlackBox, Gate (API y CLI), Alertas (mock), API/Export,
 y los opcionales que existan en la rama (Flows, API keys). Solo stdlib.
@@ -603,7 +603,7 @@ def wait_health(api: Api, timeout: float) -> dict | None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Verificación de punta a punta de Zentriks")
+    parser = argparse.ArgumentParser(description="Verificación de punta a punta de Zentral Agent")
     parser.add_argument("--base-url", default=os.environ.get("ZENTRIKS_BASE_URL", "http://127.0.0.1:8000"))
     parser.add_argument("--dummy-url", default=os.environ.get("DUMMY_URL", ""), help="sitio dummy (o env DUMMY_URL); sin él, sus checks quedan en SKIP")
     parser.add_argument("--health-timeout", type=float, default=20)
@@ -619,7 +619,7 @@ def main(argv: list[str] | None = None) -> int:
     if health is None:
         print(f"Los servicios no están arriba en {api.base} (backend, agent-demo y tools-demo). Levántalos con `make dev` y reintenta.", file=sys.stderr)
         return 2
-    print(f"Zentriks {health.get('version')} en {api.base} · dummy: {args.dummy_url or 'no'}", file=sys.stderr)
+    print(f"Zentral Agent {health.get('version')} en {api.base} · dummy: {args.dummy_url or 'no'}", file=sys.stderr)
     started = time.monotonic()
     results = Verifier(api, args.dummy_url or None, args.skip_cli, args.with_external).run_all()
     summary = summarize(results)

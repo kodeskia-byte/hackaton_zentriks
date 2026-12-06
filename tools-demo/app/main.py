@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from app.chaos import CONFIGS, ChaosConfig, chaos_triggers
 
-app = FastAPI(title="Zentriks tools-demo")
+app = FastAPI(title="Zentral Agent tools-demo")
 
 ORDERS = {
     "ORD-1001": {"order_id": "ORD-1001", "status": "shipped", "customer_id": "CUS-1"},

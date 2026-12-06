@@ -72,7 +72,7 @@ def _upstream_headers(request: Request) -> dict[str, str]:
         lower = key.lower()
         if lower in FORWARD_HEADERS or (lower.startswith("x-") and not lower.startswith(("x-zentriks-", "x-ingest-", "x-upstream-", "x-forwarded-"))):
             headers[key] = value
-    # Authorization belongs to the upstream tool unless the Zentriks API token is in use; then send it as X-Upstream-Authorization.
+    # Authorization belongs to the upstream tool unless the Zentral Agent API token is in use; then send it as X-Upstream-Authorization.
     upstream_auth = request.headers.get("x-upstream-authorization")
     if upstream_auth:
         headers["Authorization"] = upstream_auth

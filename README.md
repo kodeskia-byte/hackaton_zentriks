@@ -1,4 +1,4 @@
-# Zentriks AI Reliability Infrastructure
+# Zentral Agent AI Reliability Infrastructure
 
 Prueba tus agentes antes de que fallen en producción. El motor local ejecuta tareas HTTP contra un agente de demostración, inyecta fallos solo en `tools-demo`, mide el resultado funcional y deja trazas, un gate explicable y una comparación entre ejecuciones.
 
@@ -133,4 +133,4 @@ Un solo run activo (otro lanzamiento responde 409). Como máximo 20 usuarios vir
 
 ---
 
-Hecho por Equipo Zentriks · Hack Infra Futuro 2026
+Hecho por Equipo Zentral Agent · Hack Infra Futuro 2026

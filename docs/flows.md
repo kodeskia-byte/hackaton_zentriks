@@ -1,6 +1,6 @@
 # Flujos web con Playwright
 
-Zentriks prueba flujos reales de navegador definidos en YAML. Cada ejecución queda como un run con `mode="flow"`:
+Zentral Agent prueba flujos reales de navegador definidos en YAML. Cada ejecución queda como un run con `mode="flow"`:
 un paso = una tarea (pasa o falla), un span `browser_step` en BlackBox, capturas y `trace.zip` como artefactos, y un
 veredicto del Gate con la política `flows-policy` (todos los pasos deben pasar, p95 ≤ 15 s).
 

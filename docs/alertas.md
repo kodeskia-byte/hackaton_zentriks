@@ -1,6 +1,6 @@
 # Alertas por llamada
 
-Cuando el agente bajo prueba falla (gate FAIL, tasa de error ≥ umbral, p95 > umbral o run `failed`), Zentriks llama al número de guardia y lee un resumen con las cifras reales del run. INCONCLUSIVE no llama. Cooldown por agente y motivo (`ALERT_COOLDOWN_SECONDS`) y tope global por hora (`ALERT_MAX_CALLS_PER_HOUR`). El número destino sale solo de `ALERT_TO_NUMBER` (E.164); ningún endpoint acepta un teléfono.
+Cuando el agente bajo prueba falla (gate FAIL, tasa de error ≥ umbral, p95 > umbral o run `failed`), Zentral Agent llama al número de guardia y lee un resumen con las cifras reales del run. INCONCLUSIVE no llama. Cooldown por agente y motivo (`ALERT_COOLDOWN_SECONDS`) y tope global por hora (`ALERT_MAX_CALLS_PER_HOUR`). El número destino sale solo de `ALERT_TO_NUMBER` (E.164); ningún endpoint acepta un teléfono.
 
 ## Modos (`ALERT_MODE`)
 
@@ -27,11 +27,11 @@ Deja `ALERT_MODE=mock`, corre la historia del Demo Lab y mira el bloque «Alerta
 ## ElevenLabs Agents (`eleven_agent`)
 
 1. Crea el agente en ElevenLabs → Agents, en español, con este prompt de sistema:
-   > Eres el asistente de guardia de Zentriks. Resumen del incidente: {{incident_summary}}. Run: {{run_id}}. Responde preguntas breves sobre el incidente con estos datos; si no sabes algo, dilo; no inventes cifras.
-   Primer mensaje sugerido: `Hola, te llamo de Zentriks. {{incident_summary}} ¿Quieres más detalle?`
-2. Variables dinámicas que envía Zentriks: `incident_summary`, `run_id`, `agent_name`, `gate_result`, `error_rate_pct`, `p95_ms`, `failed_rules`, `chaos_type`.
+   > Eres el asistente de guardia de Zentral Agent. Resumen del incidente: {{incident_summary}}. Run: {{run_id}}. Responde preguntas breves sobre el incidente con estos datos; si no sabes algo, dilo; no inventes cifras.
+   Primer mensaje sugerido: `Hola, te llamo de Zentral Agent. {{incident_summary}} ¿Quieres más detalle?`
+2. Variables dinámicas que envía Zentral Agent: `incident_summary`, `run_id`, `agent_name`, `gate_result`, `error_rate_pct`, `p95_ms`, `failed_rules`, `chaos_type`.
 3. Phone Numbers → Import number → Twilio: pega el número Twilio, Account SID y Auth Token, y asigna el agente. El ID del número importado es `ELEVENLABS_AGENT_PHONE_NUMBER_ID`; el ID del agente es `ELEVENLABS_AGENT_ID`.
-4. Overrides (opcional): por defecto Zentriks no envía `conversation_config_override`. Si quieres que el primer mensaje sea el resumen exacto, activa en el agente Security → Overrides para «First message» y «Language» y define `ELEVENLABS_ALLOW_OVERRIDE=true`.
+4. Overrides (opcional): por defecto Zentral Agent no envía `conversation_config_override`. Si quieres que el primer mensaje sea el resumen exacto, activa en el agente Security → Overrides para «First message» y «Language» y define `ELEVENLABS_ALLOW_OVERRIDE=true`.
 
 ## Costos aproximados (diciembre 2026, verifica antes de usar)
 
@@ -42,4 +42,4 @@ Deja `ALERT_MODE=mock`, corre la historia del Demo Lab y mira el bloque «Alerta
 
 ## Seguridad
 
-Solo se llama a `api.twilio.com` y `api.elevenlabs.io` (hosts fijos). Logs y eventos muestran el número enmascarado (`+56•••••1234`). Los errores del proveedor se guardan sin claves ni números completos. Si existe `ZENTRIKS_API_TOKEN`, los POST de alertas exigen `Authorization: Bearer`. Los estados que reporta Zentriks son los del despacho (`ringing` = Twilio o ElevenLabs aceptaron la llamada); no hay webhook de fin de llamada.
+Solo se llama a `api.twilio.com` y `api.elevenlabs.io` (hosts fijos). Logs y eventos muestran el número enmascarado (`+56•••••1234`). Los errores del proveedor se guardan sin claves ni números completos. Si existe `ZENTRIKS_API_TOKEN`, los POST de alertas exigen `Authorization: Bearer`. Los estados que reporta Zentral Agent son los del despacho (`ringing` = Twilio o ElevenLabs aceptaron la llamada); no hay webhook de fin de llamada.

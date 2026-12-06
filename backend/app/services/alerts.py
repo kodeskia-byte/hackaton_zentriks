@@ -35,7 +35,7 @@ HTTP_TIMEOUT_SECONDS = 15.0
 AUDIO_DIR = Path("data/alerts")
 AUDIO_TTL_SECONDS = 15 * 60
 SAY_VOICE = 'language="es-MX" voice="Polly.Mia-Neural"'
-TEST_LABEL = "Esto es una prueba de Zentriks, no hay incidente real."
+TEST_LABEL = "Esto es una prueba de Zentral Agent, no hay incidente real."
 REAL_CALL_STATUSES = {"queued", "ringing", "completed"}
 _tasks: set[asyncio.Task] = set()
 
@@ -154,11 +154,11 @@ def incident_text(incident: dict, lang: str = "es") -> str:
     """Spoken summary, ~350 chars max. Every number comes from the incident."""
     if incident.get("test"):
         if lang == "en":
-            return "This is a Zentriks test, there is no real incident. If you hear this message, phone alerts are working."
+            return "This is a Zentral Agent test, there is no real incident. If you hear this message, phone alerts are working."
         return f"{TEST_LABEL} Si escuchas este mensaje, las alertas por llamada funcionan. No hace falta hacer nada."
     agent = str(incident.get("agent_name") or "sin nombre").replace("-", " ").replace("_", " ").lower()
     reasons = incident.get("reasons") or []
-    head = "Alerta de Zentriks."
+    head = "Alerta de Zentral Agent."
     core: list[str] = []
     optional: list[str] = []
     if "run_failed" in reasons:
@@ -178,10 +178,10 @@ def incident_text(incident: dict, lang: str = "es") -> str:
     if chaos.get("type") not in {None, "", "none"}:
         spoken = CHAOS_SPOKEN.get(chaos["type"], str(chaos["type"]).replace("_", " "))
         optional.append(f"Se inyectó chaos {spoken} al {_pct(chaos.get('probability') or 0)} por ciento.")
-    tail = "Revisa la ejecución en la consola de Zentriks."
+    tail = "Revisa la ejecución en la consola de Zentral Agent."
     if lang == "en":
-        head = "Zentriks alert."
-        tail = "Check the run in the Zentriks console."
+        head = "Zentral Agent alert."
+        tail = "Check the run in the Zentral Agent console."
     parts = [head, *core, *optional, tail]
     while len(" ".join(parts)) > 350 and optional:
         optional.pop()

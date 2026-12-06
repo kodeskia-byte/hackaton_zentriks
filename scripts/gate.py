@@ -8,7 +8,7 @@ import urllib.request
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Zentriks local gate. Not a certification.")
+    parser = argparse.ArgumentParser(description="Zentral Agent local gate. Not a certification.")
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--policy", required=True)
     parser.add_argument("--base-url", default="http://127.0.0.1:8000")

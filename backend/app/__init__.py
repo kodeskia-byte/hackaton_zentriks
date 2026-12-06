@@ -1,1 +1,1 @@
-"""Zentriks API."""
+"""Zentral Agent API."""

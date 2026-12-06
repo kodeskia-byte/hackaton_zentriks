@@ -18,6 +18,6 @@ for run in runs["items"]:
 for verdict in api.gate_verdicts(result="FAIL", limit=5)["items"]:
     print("FAIL", verdict["run_id"], [rule["name"] for rule in verdict["failed_rules"]])
 
-with open("zentriks-runs.csv", "w", encoding="utf-8") as handle:
+with open("zentral-agent-runs.csv", "w", encoding="utf-8") as handle:
     handle.write(api.export_csv())
-print("CSV guardado en zentriks-runs.csv")
+print("CSV guardado en zentral-agent-runs.csv")

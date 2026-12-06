@@ -1,4 +1,4 @@
-"""Flujos web (Playwright) como runs de Zentriks: ingesta del resultado, artefactos y listado.
+"""Flujos web (Playwright) como runs de Zentral Agent: ingesta del resultado, artefactos y listado.
 
 El runner vive en `flows/zentriks_flows` y sube aquí con `X-Ingest-Secret`, igual que /ingest/spans.
 Cada paso del flujo queda como un TaskSample y un span `browser_step`; `functional_success` = pasos OK / total.

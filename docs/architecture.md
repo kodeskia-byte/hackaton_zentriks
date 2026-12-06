@@ -26,4 +26,4 @@ El proxy lee `config["chaos"]` del run (404 si no existe o no está activo), dec
 El upstream debe estar en `ALLOWED_TARGETS`; no sigue redirects, corta cuerpos sobre 256 KB y espera 10 s como máximo.
 Para ElevenLabs: crea un run con chaos y cambia la URL de cada webhook tool a `http://<host>:8000/api/v1/chaos-proxy/<run_id>/<ruta>`.
 Headers opcionales para reproducibilidad: `X-Zentriks-Scenario-Id`, `X-Zentriks-Task-Index`, `X-Zentriks-Attempt`, `X-Zentriks-Trace-Id`. Sin ellos se usa el orden de llamada.
-Si `ZENTRIKS_API_TOKEN` está activo, envía `Authorization: Bearer <token>` para Zentriks y el token de la herramienta en `X-Upstream-Authorization`.
+Si `ZENTRIKS_API_TOKEN` está activo, envía `Authorization: Bearer <token>` para Zentral Agent y el token de la herramienta en `X-Upstream-Authorization`.

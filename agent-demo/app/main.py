@@ -26,7 +26,7 @@ async def lifespan(_app: FastAPI):
     await close_client()
 
 
-app = FastAPI(title="Zentriks agent-demo", lifespan=lifespan)
+app = FastAPI(title="Zentral Agent agent-demo", lifespan=lifespan)
 
 
 @app.get("/health")

@@ -285,4 +285,4 @@ async def export_runs(
         writer.writerow([r.id, csv_cell(r.name), csv_cell(r.agent_id), csv_cell(r.mode), csv_cell(r.status), iso(r.created_at) or "", iso(r.finished_at) or "",
                          m.get("tasks_completed", ""), "" if m.get("functional_success") is None else round(m["functional_success"], 4),
                          "" if m.get("p95_ms") is None else round(m["p95_ms"], 1), gates.get(r.id, "")])
-    return Response(buffer.getvalue(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="zentriks-runs.csv"'})
+    return Response(buffer.getvalue(), media_type="text/csv", headers={"Content-Disposition": 'attachment; filename="zentral-agent-runs.csv"'})

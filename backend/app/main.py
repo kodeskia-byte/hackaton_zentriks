@@ -1,4 +1,4 @@
-"""Zentriks API. Local-first: do not expose this process to the public internet."""
+"""Zentral Agent API. Local-first: do not expose this process to the public internet."""
 
 import os
 import secrets
@@ -45,7 +45,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="Zentriks AI Reliability",
+    title="Zentral Agent AI Reliability",
     version=get_settings().version,
     lifespan=lifespan,
     # Bajo /api para que queden accesibles detrás del nginx del frontend (que solo proxea /api).

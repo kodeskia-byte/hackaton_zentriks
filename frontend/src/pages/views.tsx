@@ -230,7 +230,7 @@ export function AgentFormPage() {
         </Field>
         <Field label="Adaptador" hint={t.guides.fields.adapter}>
           <select className={controlClass} value={form.adapter_mode} onChange={(event) => setForm({ ...form, adapter_mode: event.target.value })}>
-            <option value="zentriks">zentriks</option>
+            <option value="zentriks">Zentral Agent</option>
             <option value="generic">generic</option>
           </select>
         </Field>
@@ -407,10 +407,7 @@ export function LaunchPage({ chaosFirst = false }: { chaosFirst?: boolean }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3">
-        {!chaosFirst ? <img src="/z-stress.png" alt="Z-Stress" className="h-14 w-14 shrink-0 rounded-xl object-cover shadow-card" /> : null}
-        <h1 className="font-display text-3xl font-semibold">{chaosFirst ? t.app.chaos : t.app.stress}</h1>
-      </div>
+      <AgentHeading agent={chaosFirst ? "chaos" : "stress"} title={chaosFirst ? t.app.chaos : t.app.stress} />
       <PageIntro label={t.guides.label} how={t.guides.how} body={chaosFirst ? t.guides.chaos.body : t.guides.stress.body} points={chaosFirst ? t.guides.chaos.points : t.guides.stress.points} />
       {chaosBlocked ? <ErrorNote message="Chaos no está integrado en este agente. Hace falta que sus dependencias reciban el run_id, como tools-demo." /> : null}
       {error ? <ErrorNote message={error} /> : null}
@@ -727,10 +724,7 @@ export function BlackBoxPage() {
   const list = useLoad<Page<Sample>>(`/api/v1/traces?limit=50${q ? `&q=${encodeURIComponent(q)}` : ""}`);
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3">
-        <img src="/robot1.png" alt="Z-BlackBox" className="h-14 w-14 shrink-0 rounded-xl object-cover shadow-card" />
-        <h1 className="font-display text-3xl font-semibold">{t.app.blackbox}</h1>
-      </div>
+      <AgentHeading agent="blackbox" title={t.app.blackbox} />
       <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.blackbox.body} points={t.guides.blackbox.points} />
       <input aria-label={t.guides.searchTraces} className={controlClass + " w-full sm:max-w-md"} placeholder={t.guides.searchTraces} value={q} onChange={(event) => setQ(event.target.value)} />
       {list.loading ? <Loading label={t.common.loading} /> : null}
@@ -775,7 +769,7 @@ export function TracePage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-display text-2xl font-semibold">Traza</h1>
+        <AgentHeading agent="blackbox" title="Traza" small />
         <Button variant="ghost" onClick={replay}>Replay sandbox</Button>
       </div>
       <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.trace.body} points={t.guides.trace.points} />
@@ -829,7 +823,7 @@ export function GatePage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="font-display text-3xl font-semibold">{t.app.gate}</h1>
+      <AgentHeading agent="gate" title={t.app.gate} />
       <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.gate.body} points={t.guides.gate.points} />
       {error ? <ErrorNote message={error} /> : null}
       <Card className="grid gap-3 sm:grid-cols-2">
@@ -1056,7 +1050,7 @@ export function ComparePage() {
   }, []);
   return (
     <div className="space-y-4">
-      <h1 className="font-display text-3xl font-semibold">{t.app.compare}</h1>
+      <AgentHeading agent="compare" title={t.app.compare} />
       <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.compare.body} points={t.guides.compare.points} />
       {error ? <ErrorNote message={error} /> : null}
       <Card className="grid gap-3 sm:grid-cols-2">
@@ -1440,4 +1434,29 @@ function downloadJson(name: string, value: unknown) {
   anchor.download = name;
   anchor.click();
   URL.revokeObjectURL(url);
+}
+
+/** Encabezado de una vista de agente Z con la foto de su robot (las mismas de la sala de agentes). */
+const AGENT_ROBOTS: Record<string, { name: string; color: string }> = {
+  stress: { name: "Z-Stress", color: "#3B82F6" },
+  chaos: { name: "Z-Chaos", color: "#EF4444" },
+  blackbox: { name: "Z-BlackBox", color: "#0EA5E9" },
+  gate: { name: "Z-Gate", color: "#22C55E" },
+  compare: { name: "Z-Compare", color: "#8B5CF6" },
+};
+
+function AgentHeading({ agent, title, small = false }: { agent: keyof typeof AGENT_ROBOTS; title: string; small?: boolean }) {
+  const robot = AGENT_ROBOTS[agent];
+  return (
+    <div className="flex items-center gap-3">
+      <img
+        src={`/agents/z-${agent}.jpg`}
+        alt={robot.name}
+        title={robot.name}
+        className={`${small ? "h-11 w-11" : "h-14 w-14"} shrink-0 rounded-xl object-cover shadow-card ring-2`}
+        style={{ ["--tw-ring-color" as string]: robot.color }}
+      />
+      <h1 className={`font-display font-semibold ${small ? "text-2xl" : "text-3xl"}`}>{title}</h1>
+    </div>
+  );
 }

@@ -1,6 +1,6 @@
-# Zentriks en tu intranet (sin internet)
+# Zentral Agent en tu intranet (sin internet)
 
-Paquete para instalar Zentriks en una red local con un solo comando. Funcionan Stress, Chaos, inyección controlada,
+Paquete para instalar Zentral Agent en una red local con un solo comando. Funcionan Stress, Chaos, inyección controlada,
 BlackBox, Gate y alertas en modo simulado usando los agentes demo incluidos; el LLM es opcional y puede ser un modelo
 local compatible con OpenAI (por ejemplo Ollama).
 
@@ -30,7 +30,7 @@ Desde el repositorio (con internet) también funciona: `deploy/intranet/install.
 | `ZENTRIKS_PORT` | Puerto de la consola en la LAN (default 8080). |
 | `CORS_ORIGINS` / `PUBLIC_ORIGIN` | Direcciones desde las que se abre la consola. Acepta comodines: `http://*.local:8080`. Si el navegador muestra «Origin no permitido», agrega aquí su dirección. |
 | `API_AUTH` | `off` (default), `writes` o `all`. En una red compartida usa `all` y crea la primera key con `ZENTRIKS_API_TOKEN`. |
-| `ALLOWED_TARGETS` | Hosts que Zentriks puede probar. Agrega la IP:puerto de tus agentes internos. |
+| `ALLOWED_TARGETS` | Hosts que Zentral Agent puede probar. Agrega la IP:puerto de tus agentes internos. |
 | `ALERT_MODE` | `mock` sin internet. Para avisar dentro de la LAN usa webhooks (`POST /api/v1/webhooks`, evento `alert.fired`). |
 | `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_MODEL` | LLM opcional (ver abajo). |
 
@@ -71,4 +71,4 @@ En `.env`: `LLM_PROVIDER=openai_compatible`, `LLM_BASE_URL=http://host.docker.in
 
 ---
 
-Equipo Zentriks · Hack Infra Futuro 2026
+Equipo Zentral Agent · Hack Infra Futuro 2026

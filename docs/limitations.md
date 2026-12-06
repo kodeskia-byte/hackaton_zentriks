@@ -8,7 +8,7 @@
 - `compare` advierte «El agente no coincide» al comparar frágil contra resiliente: es esperado en la demo (misma config de chaos, distinto agente).
 - El modo LLM existe en el código y se niega con "LLM no configurado" si no hay clave. No se ejecutó una llamada real en esta entrega.
 - Sin workers distribuidos, OTLP, SSO, billing ni multi-tenant.
-- El logo geométrico es una marca temporal de la consola, no el logotipo corporativo de Zentriks.
+- El logo geométrico es una marca temporal de la consola, no el logotipo corporativo de Zentral Agent.
 - La paleta sigue zentriks.cl (fondo hielo, tinta `#06163B`, acento `#1B17FF`) en lugar del tema oscuro del prompt maestro.
 - Flujos Playwright: `external_readonly_login` quedó pendiente de ejecución manual con credenciales reales (los selectores del área privada y del botón de logout no se pudieron confirmar sin sesión). Un run de flujo se repite con «Re-ejecutar» (detalle del run o historial de la Terminal), que vuelve a correr el YAML. El rate limit por dominio vive en `data/flows-rate.json` de la máquina que ejecuta el runner.
 - API keys: con `API_AUTH=all` el WebSocket de runs no exige key (la consola vuelve a leer por REST) y las miniaturas de los flujos (`<img>`) no envían la cabecera, así que no se ven en ese modo. El rate limit por clave es en memoria (se reinicia con el proceso).

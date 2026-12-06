@@ -134,7 +134,7 @@ export function Shell() {
     <div className={`min-h-screen md:grid ${collapsed ? "md:grid-cols-[76px_1fr]" : "md:grid-cols-[240px_1fr]"}`}>
       <ApiKeyGate />
       <aside className="hidden border-r border-line bg-white/90 p-4 md:flex md:flex-col">
-        <a href="/" title="Zentriks">
+        <a href="/" title="Zentral Agent">
           <Logo compact={collapsed} />
         </a>
         <div className="mt-6 flex-1">{nav}</div>

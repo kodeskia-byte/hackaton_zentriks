@@ -31,7 +31,7 @@ export function PublicLayout() {
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 border-b border-[#E6EEF8] bg-white/90 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4">
-          <Link to="/" aria-label="Zentriks">
+          <Link to="/" aria-label="Zentral Agent">
             <Logo />
           </Link>
           <nav className="hidden items-center gap-6 text-sm font-semibold text-muted md:flex">

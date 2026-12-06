@@ -36,7 +36,7 @@ Alertas: `GET /alerts/status`, `GET /alerts/events?run_id=`, `POST /alerts/test-
 
 ## Registrar el sitio dummy
 
-1. En el servidor de Zentriks agrega el host del dummy a `ALLOWED_TARGETS` (p. ej. `zentriks-demo-site.vercel.app`) y reinicia el API.
+1. En el servidor de Zentral Agent agrega el host del dummy a `ALLOWED_TARGETS` (p. ej. `zentriks-demo-site.vercel.app`) y reinicia el API.
 2. Registra los dos agentes con variante `custom` (el Literal acepta fragile/resilient/custom; el dummy usa la ruta para fijar la variante):
    ```bash
    SITE=https://zentriks-demo-site.vercel.app
