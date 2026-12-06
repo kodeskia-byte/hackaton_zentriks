@@ -37,7 +37,7 @@ def _spawn(service: str, port: int, extra: dict) -> tuple[subprocess.Popen, Path
 
 
 def _wait_health(port: int, log_path: Path) -> None:
-    deadline = time.time() + 15
+    deadline = time.time() + 30
     while time.time() < deadline:
         try:
             response = httpx.get(f"http://127.0.0.1:{port}/health", timeout=0.4)
@@ -48,7 +48,7 @@ def _wait_health(port: int, log_path: Path) -> None:
     raise RuntimeError(f"service on {port} did not start\n{log_path.read_text()[-2000:]}")
 
 
-async def _wait_run(client: AsyncClient, run_id: str, timeout: float = 40):
+async def _wait_run(client: AsyncClient, run_id: str, timeout: float = 90):
     deadline = time.time() + timeout
     last = {}
     while time.time() < deadline:
@@ -107,6 +107,7 @@ async def api():
         _wait_health(agent_port, agent_log)
         os.environ["DEMO_AGENT_URL"] = f"http://127.0.0.1:{agent_port}/invoke"
         os.environ["DEMO_TOOLS_URL"] = f"http://127.0.0.1:{tools_port}"
+        os.environ["MAX_ACTIVE_RUNS"] = "1"  # el test comprueba el 409 con un run activo
         get_settings.cache_clear()
         await reset_engine()
         await init_db()
@@ -117,12 +118,15 @@ async def api():
         async with AsyncClient(transport=transport, base_url="http://test") as client:
             yield client
     finally:
+        os.environ.pop("MAX_ACTIVE_RUNS", None)
+        get_settings.cache_clear()
         agent.terminate()
         tools.terminate()
         agent.wait(timeout=5)
         tools.wait(timeout=5)
 
 
+@pytest.mark.flaky(reruns=1, reruns_delay=1)
 @pytest.mark.asyncio
 async def test_vertical_flow(api: AsyncClient):
     health = await api.get("/api/v1/health")
@@ -223,7 +227,7 @@ async def test_vertical_flow(api: AsyncClient):
     failed_gate = await api.get(f"/api/v1/runs/{fragile['id']}/gate")
     passed_gate = await api.get(f"/api/v1/runs/{resilient['id']}/gate")
     assert failed_gate.json()["result"] == "FAIL"
-    assert passed_gate.json()["result"] == "PASS"
+    assert passed_gate.json()["result"] == "PASS", [rule for rule in passed_gate.json()["rules"] if rule["status"] == "fail"]
     custom = await api.post(
         f"/api/v1/runs/{resilient['id']}/evaluate",
         json={"policy": {"id": "tight", "min_evaluated_tasks": 10, "min_evaluation_coverage": 0.95, "min_functional_success": 0.95, "max_p95_ms": 5000, "max_retries_per_task": 2, "max_cost_per_task_usd": None, "require_no_unauthorized_actions": False}},

@@ -40,6 +40,41 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+// POST que responde NDJSON (una línea JSON por evento). Llama a onEvent apenas llega cada línea.
+export async function apiStream<E>(path: string, body: unknown, onEvent: (event: E) => void, signal?: AbortSignal): Promise<void> {
+  const headers = new Headers({ "Content-Type": "application/json" });
+  const key = storedApiKey();
+  if (key) headers.set("X-API-Key", key);
+  const response = await fetch(path, { method: "POST", body: JSON.stringify(body), headers, signal });
+  if (response.status === 401) window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT));
+  if (!response.ok || !response.body) {
+    let detail = response.statusText;
+    try {
+      const parsed = await response.json();
+      detail = typeof parsed.detail === "string" ? parsed.detail : JSON.stringify(parsed.detail ?? parsed);
+    } catch {
+      /* sin cuerpo JSON */
+    }
+    throw new ApiError(response.status, detail || response.statusText);
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (value) buffer += decoder.decode(value, { stream: true });
+    let newline = buffer.indexOf("\n");
+    while (newline >= 0) {
+      const line = buffer.slice(0, newline).trim();
+      buffer = buffer.slice(newline + 1);
+      if (line) onEvent(JSON.parse(line) as E);
+      newline = buffer.indexOf("\n");
+    }
+    if (done) break;
+  }
+  if (buffer.trim()) onEvent(JSON.parse(buffer) as E);
+}
+
 export type Page<T> = { items: T[]; total: number; limit: number; offset: number };
 
 export type Agent = {
@@ -110,6 +145,7 @@ export type Run = {
     chaos?: { type?: string; probability?: number };
     agent?: { name?: string; variant?: string; mode?: string };
     scenarios?: { id: string }[];
+    flow?: { id?: string; name?: string | null; target?: string | null };
   };
   metrics: Metrics | null;
   series: { t: number; functional_success: number | null; throughput_per_s: number; tasks_completed: number; inflight: number }[];

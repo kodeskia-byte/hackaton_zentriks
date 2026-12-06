@@ -2,12 +2,13 @@
 """Bring-up check against a running local API. Prints measured results."""
 
 import json
+import os
 import sys
 import time
 import urllib.request
 
 
-BASE = "http://127.0.0.1:8000"
+BASE = os.environ.get("ZENTRIKS_URL", "http://127.0.0.1:8000").rstrip("/")
 
 
 def call(method: str, path: str, body: dict | None = None):
@@ -51,7 +52,7 @@ def main() -> int:
         "virtual_users": 3,
         "ramp_up_seconds": 0,
         "duration_seconds": 30,
-        "max_tasks": 12,
+        "max_tasks": 22,
         "timeout_seconds": 5,
         "seed": 42,
         "chaos": {"type": "http_500", "probability": 1, "delay_ms": 0, "first_attempt_only": True, "seed": 42},

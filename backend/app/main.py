@@ -19,6 +19,7 @@ from app.routers.chaos_proxy import router as chaos_proxy_router
 from app.routers.http import router
 from app.routers.flows import purge_old_artifacts, router as flows_router
 from app.routers.injection import router as injection_router
+from app.routers.meeting import router as meeting_router
 from app.routers.integrations import router as integrations_router
 from app.services.runner import mark_interrupted
 from app.services import api_keys
@@ -73,6 +74,7 @@ app.include_router(alerts_router)
 app.include_router(injection_router)
 app.include_router(flows_router)
 app.include_router(integrations_router)
+app.include_router(meeting_router)
 
 
 @app.middleware("http")

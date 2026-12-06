@@ -76,6 +76,39 @@ def test_read_only_rules_for_external_sites():
         assert message in str(err.value)
     own_flow = parse_flow({"id": "o", "target": "http://127.0.0.1:3000", "read_only": False, "steps": [{"chat": {"send": "hola"}}]})
     assert validate(own_flow, ENV) is False
+    demo_env = {**ENV, "EXT_BASE_URL": "https://zentriks-demo-site.vercel.app"}
+    search = parse_flow(
+        {
+            "id": "buscar",
+            "target": "https://zentriks-demo-site.vercel.app",
+            "own_test_target": True,
+            "read_only": True,
+            "steps": [{"fill": {"selector": "[data-testid=search-input]", "text": "taza", "safe": True}}, {"click": {"selector": "[data-testid=search-submit]", "safe": True}}],
+        }
+    )
+    assert validate(search, demo_env) is True
+    chat = parse_flow(
+        {
+            "id": "chat",
+            "target": "https://zentriks-demo-site.vercel.app",
+            "own_test_target": True,
+            "read_only": True,
+            "steps": [{"chat": {"send": "Consulta el estado de ORD-1001", "expect_reply_contains": "enviado"}}],
+        }
+    )
+    assert validate(chat, demo_env) is True
+    unsafe = parse_flow(
+        {
+            "id": "buscar",
+            "target": "https://zentriks-demo-site.vercel.app",
+            "own_test_target": True,
+            "read_only": True,
+            "steps": [{"fill": {"selector": "#q", "text": "x"}}],
+        }
+    )
+    with pytest.raises(FlowError) as own_fill:
+        validate(unsafe, demo_env)
+    assert "login" in str(own_fill.value)
 
 
 def test_rate_limiter(tmp_path):

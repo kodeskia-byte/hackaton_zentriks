@@ -80,18 +80,32 @@ class RateLimiter:
 
 
 class RunEngine:
-    def __init__(self) -> None:
-        self.active_run_id: str | None = None
+    def __init__(self, max_active: int | None = None) -> None:
+        self.active_runs: list[str] = []
+        self.max_active = max_active
         self.lock = asyncio.Lock()
         self._cancel: dict[str, asyncio.Event] = {}
+        self._tasks: set[asyncio.Task] = set()
+
+    @property
+    def active_run_id(self) -> str | None:
+        """El run activo más reciente (compatibilidad con el Demo Lab)."""
+        return self.active_runs[-1] if self.active_runs else None
+
+    def limit(self) -> int:
+        return max(1, self.max_active if self.max_active is not None else get_settings().max_active_runs)
 
     async def launch(self, run_id: str) -> None:
         async with self.lock:
-            if self.active_run_id and self.active_run_id != run_id:
-                raise ActiveRunError(self.active_run_id)
-            self.active_run_id = run_id
+            if run_id in self.active_runs:
+                return
+            if len(self.active_runs) >= self.limit():
+                raise ActiveRunError(f"máximo de {self.limit()} ejecuciones activas")
+            self.active_runs.append(run_id)
             self._cancel[run_id] = asyncio.Event()
-            asyncio.create_task(self.execute(run_id))
+            task = asyncio.create_task(self.execute(run_id))
+            self._tasks.add(task)
+            task.add_done_callback(self._tasks.discard)
 
     def request_cancel(self, run_id: str) -> bool:
         event = self._cancel.get(run_id)
@@ -273,18 +287,24 @@ class RunEngine:
 
             status = "cancelled" if cancel.is_set() else "completed"
             metrics = await snapshot(final=True)
+            # El cupo se libera antes de publicar el estado final: quien ve "completed" ya puede lanzar otro run.
+            self._release(run_id)
             await _finish(run_id, status, metrics, truncated, None)
             if config.get("policy"):
                 await _evaluate(run_id, config["policy"], metrics, status)
             bus.publish(run_id, "run.finished", {"status": status, "metrics": metrics})
         except Exception as exc:
+            self._release(run_id)
             await _finish(run_id, "failed", None, truncated, str(exc)[:500])
             bus.publish(run_id, "run.error", {"status": "failed", "error": str(exc)[:500]})
         finally:
-            async with self.lock:
-                if self.active_run_id == run_id:
-                    self.active_run_id = None
-                self._cancel.pop(run_id, None)
+            self._release(run_id)
+            self._cancel.pop(run_id, None)
+
+    def _release(self, run_id: str) -> None:
+        # Sin await: en asyncio no puede intercalarse con launch(), que solo cede el control fuera de esta lista.
+        if run_id in self.active_runs:
+            self.active_runs.remove(run_id)
 
     async def _push_chaos(self, run_id: str, chaos: dict, seed: int) -> None:
         settings = get_settings()

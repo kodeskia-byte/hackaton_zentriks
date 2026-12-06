@@ -1,15 +1,32 @@
 """HTTP surface for the demo agent."""
 
+import asyncio
 import os
+from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
 from app.agent import LLMNotConfigured, handle_invoke
+from app.http_client import close_client, shared_client
 from app.tools import ToolsClient
 
-app = FastAPI(title="Zentriks agent-demo")
+# Ingest en segundo plano: el runner ya recibe los spans en la respuesta, así que
+# esperar al API solo sumaba latencia a cada tarea. Se guardan las tareas para que
+# el GC no las corte a mitad de camino.
+_pending: set[asyncio.Task] = set()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    yield
+    if _pending:
+        await asyncio.wait(_pending, timeout=2)
+    await close_client()
+
+
+app = FastAPI(title="Zentriks agent-demo", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -27,8 +44,16 @@ async def invoke(payload: dict):
         result = await handle_invoke(payload, tools)
     except LLMNotConfigured:
         return JSONResponse({"error": "LLM no configurado", "task_status": "failed"}, status_code=409)
-    await _try_ingest(result)
+    _schedule_ingest(result)
     return result
+
+
+def _schedule_ingest(result: dict) -> None:
+    if not os.environ.get("INGEST_URL", "").strip() or not os.environ.get("INGEST_SECRET", "").strip():
+        return
+    task = asyncio.create_task(_try_ingest(result))
+    _pending.add(task)
+    task.add_done_callback(_pending.discard)
 
 
 async def _try_ingest(result: dict) -> None:
@@ -37,12 +62,12 @@ async def _try_ingest(result: dict) -> None:
     if not url or not secret:
         return
     try:
-        async with httpx.AsyncClient(timeout=0.4, follow_redirects=False) as client:
-            response = await client.post(
-                url,
-                json={"trace_id": result.get("trace_id"), "run_id": result.get("run_id"), "spans": result.get("spans") or []},
-                headers={"X-Ingest-Secret": secret},
-            )
-            response.raise_for_status()
+        response = await shared_client().post(
+            url,
+            json={"trace_id": result.get("trace_id"), "run_id": result.get("run_id"), "spans": result.get("spans") or []},
+            headers={"X-Ingest-Secret": secret},
+            timeout=5,
+        )
+        response.raise_for_status()
     except (httpx.HTTPError, ValueError):
-        result["trace_incomplete"] = True
+        pass

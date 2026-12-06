@@ -1,0 +1,15 @@
+id: zentriks_demo_search
+name: Búsqueda en el sitio demo de Zentriks
+target: ${EXT_BASE_URL}
+own_test_target: true
+read_only: true
+policy_id: flows-policy
+steps:
+  - goto: /buscar
+  - expect_visible: "[data-testid=search-input]"
+  - fill: {selector: "[data-testid=search-input]", text: taza, safe: true}
+  - click: {selector: "[data-testid=search-submit]", safe: true}
+  - expect_visible: "[data-testid=search-results]"
+  - expect_visible: "[data-testid=search-result-SKU-201]"
+  - expect_text: {selector: "[data-testid=search-results]", attribute: data-count, contains: "1"}
+  - screenshot: busqueda

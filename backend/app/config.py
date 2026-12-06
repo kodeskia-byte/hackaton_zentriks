@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     chaos_proxy_upstream: str = ""
     ingest_secret: str = "dev-ingest-secret-change-me"
     max_vus: int = 20
+    # Runs que pueden correr a la vez. El chaos de tools-demo va por run_id, así que no se pisan.
+    max_active_runs: int = 3
     max_tasks: int = 1000
     max_duration_seconds: int = 180
     max_rps: int = 50
@@ -61,6 +63,8 @@ class Settings(BaseSettings):
     elevenlabs_agent_id: str = ""
     elevenlabs_agent_phone_number_id: str = ""
     elevenlabs_allow_override: bool = False
+    # Voces de la sala de agentes: "stress=<voice_id>,chaos=<voice_id>,..." (si falta, usa ELEVENLABS_VOICE_ID).
+    meeting_voices: str = ""
     public_base_url: str = ""
     # API para integraciones (docs/api.md): off | writes | all. Default off para no romper la demo local.
     api_auth: str = "off"

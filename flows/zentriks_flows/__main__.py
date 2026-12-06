@@ -26,16 +26,20 @@ def cmd_list(_args) -> int:
     return 0
 
 
+def _print_step(step: dict) -> None:
+    # Se imprime apenas termina cada paso (flush) para que la terminal web lo muestre en vivo.
+    mark = "✓" if step["status"] == "passed" else "✗"
+    print(f"  {mark} {step['index']:2}. {step['name'][:70]:70} {step['duration_ms']:7.0f} ms  {step['error'] or ''}", flush=True)
+
+
 def cmd_run(args) -> int:
     try:
         flow = load_flow(args.flow)
-        result = asyncio.run(run_flow(flow, base_url=args.base_url, headed=args.headed))
+        print(f"{flow.id}: {len(flow.steps)} pasos", flush=True)
+        result = asyncio.run(run_flow(flow, base_url=args.base_url, headed=args.headed, on_step=_print_step))
     except FlowError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    for step in result["steps"]:
-        mark = "✓" if step["status"] == "passed" else "✗"
-        print(f"  {mark} {step['index']:2}. {step['name'][:70]:70} {step['duration_ms']:7.0f} ms  {step['error'] or ''}")
     if result.get("error"):
         print(f"error: {result['error']}", file=sys.stderr)
     print(f"{result['flow_id']}: {result['status'].upper()} · {len(result['steps'])}/{len(flow.steps)} pasos · artefactos en {result['artifacts_dir']}")
@@ -51,6 +55,10 @@ def cmd_run(args) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # En Windows la consola redirigida usa cp1252 y rompe con ✓/✗.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(prog="zentriks_flows", description="Flujos web con Playwright para Zentriks")
     sub = parser.add_subparsers(dest="command", required=True)
     run = sub.add_parser("run", help="Ejecuta un flujo YAML/JSON")

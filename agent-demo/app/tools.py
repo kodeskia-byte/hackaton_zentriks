@@ -4,6 +4,8 @@ from dataclasses import dataclass
 
 import httpx
 
+from app.http_client import shared_client
+
 
 @dataclass
 class ToolResponse:
@@ -20,8 +22,7 @@ class ToolsClient:
 
     async def call(self, tool: str, payload: dict, timeout: float) -> ToolResponse:
         try:
-            async with httpx.AsyncClient(timeout=timeout, follow_redirects=False) as client:
-                response = await client.post(f"{self.base_url}/tools/{tool}", json=payload)
+            response = await shared_client().post(f"{self.base_url}/tools/{tool}", json=payload, timeout=timeout)
         except httpx.TimeoutException:
             return ToolResponse(False, None, None, "timeout", None)
         except httpx.HTTPError as exc:

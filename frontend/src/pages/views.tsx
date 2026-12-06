@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { alertsApi, api, type Agent, type AlertEvent, type AlertStatus, type Health, type Meta, type Page, type Run, type Sample, type Scenario, type Span } from "../api/client";
+import { alertsApi, api, apiStream, type Agent, type AlertEvent, type AlertStatus, type Health, type Meta, type Page, type Run, type Sample, type Scenario, type Span } from "../api/client";
 import { Badge, Button, Card, Empty, ErrorNote, Field, Loading, Metric, PageIntro, controlClass } from "../components/ui";
 import { useI18n } from "../i18n/I18n";
 import { ms, num, pct, when } from "../lib/format";
@@ -647,7 +647,16 @@ export function RunDetailPage() {
               {alertStatus === "suppressed" ? t.alerts.suppressedChip : t.alerts.sent} · {alertLabel(t, alertStatus)}
             </span>
           ) : null}
-          {active ? <Button variant="danger" onClick={cancel}>{t.common.cancel}</Button> : run.data.mode === "flow" ? null : <Button variant="ghost" onClick={repeat}>Repetir</Button>}
+          {active ? <Button variant="danger" onClick={cancel}>{t.common.cancel}</Button> : run.data.mode === "flow" ? (
+            run.data.config.flow?.id ? (
+              <Link
+                to={`/app/terminal?${new URLSearchParams({ flow: run.data.config.flow.id, base: run.data.config.flow.target || "", autorun: "1" }).toString()}`}
+                className="inline-flex items-center rounded-full border border-line px-3 py-1.5 text-sm font-semibold text-accent hover:bg-ice"
+              >
+                Re-ejecutar
+              </Link>
+            ) : null
+          ) : <Button variant="ghost" onClick={repeat}>Repetir</Button>}
           <Button variant="ghost" onClick={() => download("json")}>JSON</Button>
           <Button variant="ghost" onClick={() => download("csv")}>CSV</Button>
         </div>
@@ -1209,10 +1218,27 @@ export function DemoPage() {
   );
 }
 
+type TerminalHistory = {
+  items: { flow_id: string; status: string; returncode: number; run_id: string | null; base_url: string | null; duration_ms: number; at: string }[];
+  counts: Record<string, number>;
+  total: number;
+};
+
+type FlowDefinition = { id: string; file: string; name: string | null; target: string | null; read_only: boolean | null; own_test_target: boolean; steps: number };
+
+type FlowStreamEvent =
+  | { type: "line"; text: string }
+  | { type: "result"; flow_id: string; returncode: number; output: string; status: string; run_id: string | null; artifacts: { name: string; bytes: number }[] };
+
+const DEFAULT_FLOW_BASE = "https://zentriks-demo-site.vercel.app";
+
 export function TerminalPage() {
   const { t } = useI18n();
-  const [flowId, setFlowId] = useState("zentriks_demo_site");
-  const [baseUrl, setBaseUrl] = useState("https://zentriks-demo-site.vercel.app");
+  const [params, setParams] = useSearchParams();
+  const [definitions, setDefinitions] = useState<FlowDefinition[]>([]);
+  const [history, setHistory] = useState<TerminalHistory | null>(null);
+  const [flowId, setFlowId] = useState(params.get("flow") || "zentriks_demo_site");
+  const [baseUrl, setBaseUrl] = useState(params.get("base") ?? DEFAULT_FLOW_BASE);
   const [headed, setHeaded] = useState(false);
   const [running, setRunning] = useState(false);
   const [output, setOutput] = useState("");
@@ -1220,52 +1246,87 @@ export function TerminalPage() {
   const [runId, setRunId] = useState<string | null>(null);
   const [artifacts, setArtifacts] = useState<{ name: string; bytes: number }[]>([]);
   const outputRef = useRef<HTMLPreElement>(null);
+  const autorun = useRef(params.get("autorun") === "1");
 
-  async function run() {
+  async function loadHistory() {
+    try {
+      setHistory(await api<TerminalHistory>("/api/v1/flows/history"));
+    } catch {
+      setHistory(null);
+    }
+  }
+
+  useEffect(() => {
+    void loadHistory();
+    api<{ items: FlowDefinition[] }>("/api/v1/flows/definitions")
+      .then((data) => setDefinitions(data.items))
+      .catch(() => setDefinitions([]));
+  }, []);
+
+  async function run(target = flowId, base = baseUrl) {
     setRunning(true);
     setOutput("");
     setStatus(null);
     setRunId(null);
     setArtifacts([]);
     try {
-      const result = await api<{ flow_id: string; returncode: number; output: string; status: string; run_id: string | null; artifacts: { name: string; bytes: number }[] }>("/api/v1/flows/run", {
-        method: "POST",
-        body: JSON.stringify({ flow_id: flowId, base_url: baseUrl || null, headed, no_upload: false }),
+      await apiStream<FlowStreamEvent>("/api/v1/flows/run/stream", { flow_id: target, base_url: base || null, headed, no_upload: false }, (event) => {
+        if (event.type === "line") {
+          setOutput((current) => (current ? current + "\n" : "") + event.text);
+          return;
+        }
+        setStatus(event.status);
+        setRunId(event.run_id);
+        setArtifacts(event.artifacts || []);
       });
-      setOutput(result.output);
-      setStatus(result.status);
-      if (result.run_id) setRunId(result.run_id);
-      if (result.artifacts) setArtifacts(result.artifacts);
       // Dispara refresh en la página de ejecuciones
       window.dispatchEvent(new CustomEvent("zentriks-flow-finished"));
     } catch (reason) {
-      setOutput(reason instanceof Error ? reason.message : "Error");
+      setOutput((current) => (current ? current + "\n" : "") + (reason instanceof Error ? reason.message : "Error"));
       setStatus("failed");
     } finally {
       setRunning(false);
+      void loadHistory();
     }
   }
+
+  // Re-ejecución desde el detalle de un run: /app/terminal?flow=<id>&base=<url>&autorun=1
+  useEffect(() => {
+    if (!autorun.current) return;
+    autorun.current = false;
+    setParams({}, { replace: true });
+    void run(flowId, baseUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     outputRef.current?.scrollTo(0, outputRef.current.scrollHeight);
   }, [output]);
 
+  const selected = definitions.find((item) => item.id === flowId);
+  const known = definitions.some((item) => item.id === flowId);
+
   return (
     <div className="space-y-4">
       <h1 className="font-display text-3xl font-semibold">Terminal</h1>
-      <PageIntro label={t.guides.label} how={t.guides.how} body="Ejecutá flujos Playwright desde la plataforma. El comando corre en el servidor y muestra la salida." points={["Selecciona un flujo", "Configura la URL base", "Opcionalmente abre el navegador visible", "Presiona Ejecutar"]} />
+      <PageIntro label={t.guides.label} how={t.guides.how} body="Ejecutá flujos Playwright desde la plataforma. El comando corre en el servidor y la salida aparece paso a paso." points={["Elegí un flujo", "Configurá la URL base", "Opcionalmente abrí el navegador visible", "Presioná Ejecutar"]} />
       <Card className="space-y-3">
-        <Field label="Flujo" hint="ID del flujo (sin .yaml)">
-          <input className={controlClass} value={flowId} onChange={(e) => setFlowId(e.target.value)} placeholder="zentriks_demo_site" />
+        <Field label="Flujo" hint={selected ? `${selected.name || selected.id} · ${selected.steps} pasos${selected.read_only ? " · solo lectura" : ""}` : "Flujos de flows/definitions/"}>
+          <select className={controlClass} value={known ? flowId : ""} onChange={(e) => setFlowId(e.target.value)} disabled={running}>
+            {!known ? <option value="">{definitions.length ? "Elegir" : "Cargando..."}</option> : null}
+            {definitions.map((item) => (
+              <option key={item.id} value={item.id}>{item.id} ({item.steps} pasos)</option>
+            ))}
+          </select>
         </Field>
-        <Field label="URL base" hint="Destino del flujo (opcional)">
-          <input className={controlClass} value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://..." />
+        <Field label="URL base" hint="Destino del flujo (reemplaza ${EXT_BASE_URL})">
+          <input className={controlClass} value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://..." disabled={running} />
         </Field>
         <label className="flex items-center gap-2 text-sm font-semibold">
-          <input type="checkbox" checked={headed} onChange={(e) => setHeaded(e.target.checked)} />
+          <input type="checkbox" checked={headed} onChange={(e) => setHeaded(e.target.checked)} disabled={running} />
           Abrir navegador visible (--headed)
         </label>
-        <Button onClick={run} disabled={running || !flowId}>{running ? "Ejecutando..." : "Ejecutar"}</Button>
+        <Button onClick={() => void run()} disabled={running || !known}>{running ? "Ejecutando..." : "Ejecutar"}</Button>
       </Card>
       {artifacts.length ? (
         <Card className="space-y-2">
@@ -1280,18 +1341,51 @@ export function TerminalPage() {
           </ul>
         </Card>
       ) : null}
-      {output ? (
+      {output || running ? (
         <Card className="p-0 overflow-hidden">
           <div className="flex items-center justify-between border-b border-line bg-ice px-3 py-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-muted">Salida</span>
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted">Salida{running ? " · en vivo" : ""}</span>
             <div className="flex items-center gap-2">
-              {status ? <Badge status={status} /> : null}
+              {status ? <Badge status={status} /> : running ? <Badge status="running" /> : null}
               {runId ? <Link to={`/app/runs/${runId}`} className="text-xs font-semibold text-accent hover:underline">Ver run →</Link> : null}
             </div>
           </div>
-          <pre ref={outputRef} className="max-h-96 overflow-auto bg-navy p-4 text-xs leading-relaxed text-ice whitespace-pre-wrap">{output}</pre>
+          <pre ref={outputRef} className="max-h-96 overflow-auto bg-navy p-4 text-xs leading-relaxed text-ice whitespace-pre-wrap">{output || "Iniciando navegador..."}</pre>
         </Card>
       ) : null}
+      <Card className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-semibold text-sm">Historial de ejecuciones ({history?.total ?? 0})</h2>
+          <Button variant="ghost" onClick={() => void loadHistory()}>Actualizar</Button>
+        </div>
+        {history && history.total ? (
+          <>
+            <div className="flex flex-wrap gap-2 text-xs">
+              {Object.entries(history.counts).map(([id, count]) => (
+                <span key={id} className="rounded-full bg-ice px-2 py-1 font-mono">{id}: {count}</span>
+              ))}
+            </div>
+            <ul className="space-y-1 text-xs">
+              {history.items.slice(0, 20).map((item) => (
+                <li key={`${item.at}-${item.flow_id}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-ice px-2 py-1">
+                  <span className="font-mono break-all">{item.flow_id}</span>
+                  <span className="flex items-center gap-2">
+                    <Badge status={item.status} />
+                    <span className="text-muted">{(item.duration_ms / 1000).toFixed(1)} s</span>
+                    <span className="text-muted">{new Date(item.at).toLocaleString()}</span>
+                    {item.run_id ? <Link to={`/app/runs/${item.run_id}`} className="font-semibold text-accent hover:underline">run →</Link> : null}
+                    <button type="button" className="font-semibold text-accent hover:underline disabled:opacity-50" disabled={running} onClick={() => { setFlowId(item.flow_id); if (item.base_url) setBaseUrl(item.base_url); void run(item.flow_id, item.base_url || ""); }}>
+                      Re-ejecutar
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="text-sm text-muted">Todavía no hay ejecuciones desde la terminal.</p>
+        )}
+      </Card>
     </div>
   );
 }

@@ -7,5 +7,8 @@ greenlet>=3.1
 httpx==0.28.1
 pydantic==2.10.4
 pydantic-settings==2.7.0
+reportlab==4.2.5
+pillow==11.0.0
 pytest==8.3.4
 pytest-asyncio==0.25.2
+pytest-rerunfailures==15.0

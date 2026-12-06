@@ -9,7 +9,7 @@ on:
 jobs:
   backend-tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -53,6 +53,37 @@ jobs:
           npm ci
           npm test
           npm run build
+
+  playwright-flows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: flows/requirements.txt
+
+      - name: Install flows and Chromium
+        run: |
+          pip install -r flows/requirements.txt pytest pytest-asyncio
+          python -m playwright install --with-deps chromium
+
+      - name: Run flow unit tests
+        working-directory: flows
+        run: python -m pytest
+
+      - name: Run demo-site flows
+        env:
+          EXT_BASE_URL: https://zentriks-demo-site.vercel.app
+        run: |
+          set -euo pipefail
+          for flow in zentriks_demo_site zentriks_demo_search zentriks_demo_chat; do
+            PYTHONPATH=flows python -m zentriks_flows run "flows/definitions/${flow}.yaml" \
+              --base-url "$EXT_BASE_URL" --no-upload
+          done
 
   docker-build-check:
     runs-on: ubuntu-latest

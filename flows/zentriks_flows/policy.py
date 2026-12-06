@@ -54,16 +54,22 @@ def effective_read_only(flow: Flow, own: set[str]) -> bool:
     return True if flow.read_only is None else flow.read_only
 
 
-def check_step(step: Step, read_only: bool) -> None:
+def check_step(step: Step, read_only: bool, *, own_test: bool = False) -> None:
     if step.destructive:
         raise FlowError(f"paso {step.index}: marcado destructive, no se ejecuta")
     if not read_only:
+        return
+    # En un objetivo propio el chat y un fill marcado safe (búsqueda) no compran ni borran.
+    # Un sitio externo sigue sin poder usarlos: fill solo en el login.
+    if own_test and step.action == "chat":
         return
     if step.action not in READ_ONLY_ACTIONS:
         raise FlowError(f"paso {step.index}: «{step.action}» no está permitido en modo solo lectura")
     if step.action == "click" and not step.safe:
         raise FlowError(f"paso {step.index}: click sin safe: true en modo solo lectura")
     if step.action == "fill" and not step.login:
+        if own_test and step.safe and not step.secret:
+            return
         raise FlowError(f"paso {step.index}: fill solo se permite en el login (login: true) en modo solo lectura")
 
 
@@ -75,7 +81,7 @@ def validate(flow: Flow, env: dict | None = None) -> bool:
         raise FlowError(f"el destino {target} no está en FLOWS_ALLOWED_DOMAINS")
     read_only = effective_read_only(flow, own_targets(env))
     for step in flow.steps:
-        check_step(step, read_only)
+        check_step(step, read_only, own_test=flow.own_test_target)
     return read_only
 
 

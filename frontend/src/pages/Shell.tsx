@@ -1,4 +1,4 @@
-import { Activity, Bell, Bot, ChevronDown, FlaskConical, GitCompare, Layers3, Menu, PanelLeftClose, PanelLeftOpen, Radar, Settings, ShieldCheck, SquareActivity, Terminal, Waypoints, X, Zap } from "lucide-react";
+import { Activity, Bell, Bot, ChevronDown, FlaskConical, GitCompare, Layers3, Menu, PanelLeftClose, PanelLeftOpen, Radar, Settings, ShieldCheck, SquareActivity, Terminal, Video, Waypoints, X, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api, type Agent, type Health, type Page, type Run } from "../api/client";
@@ -6,7 +6,7 @@ import { Logo } from "../components/Logo";
 import { useI18n } from "../i18n/I18n";
 import { ApiKeyGate } from "../components/ApiKeyGate";
 
-type NavKey = "overview" | "agents" | "scenarios" | "stress" | "chaos" | "runs" | "blackbox" | "gate" | "compare" | "demo" | "settings" | "terminal";
+type NavKey = "overview" | "agents" | "scenarios" | "stress" | "chaos" | "runs" | "blackbox" | "gate" | "compare" | "demo" | "settings" | "terminal" | "meeting";
 type NavItem = { to: string; icon: typeof Bot; key: NavKey; end?: boolean };
 type Note = { id: string; title: string; body: string };
 
@@ -17,6 +17,7 @@ const items: NavItem[] = [
   { to: "/app/blackbox", icon: Radar, key: "blackbox" },
   { to: "/app/gate", icon: ShieldCheck, key: "gate" },
   { to: "/app/compare", icon: GitCompare, key: "compare" },
+  { to: "/app/meeting", icon: Video, key: "meeting" },
 ];
 
 const advancedItems: NavItem[] = [
@@ -40,6 +41,7 @@ const sectionLabel: Record<string, NavKey> = {
   chaos: "chaos",
   settings: "settings",
   terminal: "terminal",
+  meeting: "meeting",
 };
 
 export function Shell() {

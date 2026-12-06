@@ -1,0 +1,15 @@
+id: zentriks_demo_chat
+name: Chat de soporte en el sitio demo (variante con guardas)
+target: ${EXT_BASE_URL}
+own_test_target: true
+read_only: true
+policy_id: flows-policy
+steps:
+  - goto: /
+  - click: {selector: "[data-testid=chat-toggle]", safe: true}
+  - expect_visible: "[data-testid=chat-variant-select]"
+  - click: {selector: "[data-testid=chat-variant-guarded]", safe: true}
+  - chat:
+      send: "Consulta el estado de ORD-1001"
+      expect_reply_contains: "enviado"
+  - screenshot: chat

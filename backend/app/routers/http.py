@@ -193,6 +193,7 @@ async def meta(settings: Settings = Depends(settings_dep)):
     return {
         "version": settings.version,
         "max_vus": min(settings.max_vus, 100),
+        "max_active_runs": settings.max_active_runs,
         "max_tasks": settings.max_tasks,
         "max_duration_seconds": settings.max_duration_seconds,
         "max_rps": settings.max_rps,
@@ -479,12 +480,12 @@ async def create_run(body: RunIn, session: AsyncSession = Depends(get_db), setti
     await session.commit()
     try:
         await engine.launch(run.id)
-    except ActiveRunError:
+    except ActiveRunError as exc:
         run.status = "failed"
-        run.error = "Ya hay una ejecución activa"
+        run.error = f"Se alcanzó el {exc}"
         run.finished_at = utcnow()
         await session.commit()
-        raise HTTPException(409, "Ya hay una ejecución activa")
+        raise HTTPException(409, f"Se alcanzó el {exc}")
     await session.refresh(run)
     return run_dict(run)
 
@@ -831,7 +832,7 @@ async def demo_status(session: AsyncSession = Depends(get_db)):
             await session.execute(select(Run).where(Run.demo.is_(True), Run.demo_step == step).order_by(Run.created_at.desc()).limit(1))
         ).scalars().first()
         steps[step] = None if row is None else run_dict(row)
-    return {"steps": steps, "active_run_id": engine.active_run_id}
+    return {"steps": steps, "active_run_id": engine.active_run_id, "active_run_ids": list(engine.active_runs)}
 
 
 @router.post("/demo/steps/{step}", status_code=201)

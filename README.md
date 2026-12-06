@@ -17,6 +17,16 @@ make dev
 
 `make dev` crea `.env` desde `.env.example` si no existe (con un `INGEST_SECRET` aleatorio), levanta tools-demo (8082), agent-demo (8081) y el API (8000) en segundo plano y el frontend en primer plano. Ctrl+C detiene todo; los logs quedan en `data/*.log`. Abre http://127.0.0.1:5173/app/demo y comprueba http://127.0.0.1:8000/api/v1/health.
 
+En Windows (sin `make`), el equivalente es:
+
+```powershell
+.\scripts\dev.ps1
+```
+
+`-NoFrontend` deja solo los servicios en segundo plano y `-Stop` los detiene. La Terminal de flujos está en http://127.0.0.1:5173/app/terminal.
+
+La **Sala de agentes** (http://127.0.0.1:5173/app/meeting) reúne a Z-Stress, Z-Chaos, Z-BlackBox, Z-Gate y Z-Compare: cada uno explica las últimas ejecuciones en voz alta, responde preguntas por micrófono o chat y el botón «Informe PDF» descarga el análisis completo con la transcripción. Los agentes hablan con voces de ElevenLabs (una distinta por agente) cuando `ELEVENLABS_API_KEY` está en `.env`; sin clave, o si ElevenLabs responde con error, la sala avisa y usa la voz del navegador. El reconocimiento de voz usa la Web Speech API (Chrome o Edge); el análisis es determinista y sale de las métricas, gates y trazas guardadas.
+
 ## Verificación y extensiones
 
 - `make verify` recorre Stress, Chaos, inyección controlada, BlackBox, Gate (API y CLI), alertas mock, export, flujos y API keys, y deja la tabla en `docs/verification.md`.

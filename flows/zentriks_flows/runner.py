@@ -56,7 +56,7 @@ class _Lock:
         self.path.unlink(missing_ok=True)
 
 
-async def run_flow(flow: Flow, base_url: str | None = None, out_dir: Path | None = None, headed: bool = False, data_dir: Path | None = None, env: dict | None = None) -> dict:
+async def run_flow(flow: Flow, base_url: str | None = None, out_dir: Path | None = None, headed: bool = False, data_dir: Path | None = None, env: dict | None = None, on_step=None) -> dict:
     env = dict(os.environ if env is None else env)
     data_dir = Path(data_dir or env.get("ZENTRIKS_DATA_DIR") or "data")
     target = (base_url or resolve(flow.target, flow, env)).rstrip("/")
@@ -89,7 +89,7 @@ async def run_flow(flow: Flow, base_url: str | None = None, out_dir: Path | None
     started = time.monotonic()
     with _Lock(data_dir / "flows.lock"):
         try:
-            await asyncio.wait_for(_execute(flow, target, read_only, allowed, limiter, out_dir, headed, env, result), timeout=FLOW_TIMEOUT_S)
+            await asyncio.wait_for(_execute(flow, target, read_only, allowed, limiter, out_dir, headed, env, result, on_step), timeout=FLOW_TIMEOUT_S)
         except asyncio.TimeoutError:
             result["error"] = f"el flujo superó {FLOW_TIMEOUT_S} s"
         except FlowError as exc:
@@ -100,7 +100,7 @@ async def run_flow(flow: Flow, base_url: str | None = None, out_dir: Path | None
     return result
 
 
-async def _execute(flow, target, read_only, allowed, limiter, out_dir, headed, env, result) -> None:
+async def _execute(flow, target, read_only, allowed, limiter, out_dir, headed, env, result, on_step=None) -> None:
     try:
         from playwright.async_api import async_playwright
     except ImportError as exc:  # pragma: no cover - depende del entorno
@@ -140,6 +140,8 @@ async def _execute(flow, target, read_only, allowed, limiter, out_dir, headed, e
                 if blocked:
                     record.update(status="failed", error=f"navegación bloqueada hacia {blocked[-1]} (fuera de FLOWS_ALLOWED_DOMAINS)")
                 result["steps"].append(record)
+                if on_step is not None:
+                    on_step(record)
                 if step.index == trace_from and not tracing:
                     await context.tracing.start(**trace_options)
                     tracing = True
@@ -161,7 +163,7 @@ async def _run_step(page, context, step: Step, flow: Flow, target: str, out_dir:
     try:
         if step.action == "goto":
             url = urljoin(target + "/", str(args.get("value") or args.get("url") or "/").lstrip("/"))
-            await page.goto(url, wait_until="domcontentloaded")
+            await page.goto(url, wait_until="load")
         elif step.action == "click":
             await page.locator(args.get("selector") or args["value"]).first.click()
         elif step.action == "fill":

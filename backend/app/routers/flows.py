@@ -6,6 +6,7 @@ Cada paso del flujo queda como un TaskSample y un span `browser_step`; `function
 
 from __future__ import annotations
 
+import json
 import re
 import secrets
 import shutil
@@ -38,6 +39,7 @@ MAX_ARTIFACT_BYTES = 10 * 1024 * 1024
 MAX_ARTIFACTS_PER_RUN = 40
 RETENTION_DAYS = 7
 FLOW_AGENT_ID = "flow-runner"
+HISTORY_LIMIT = 100
 MEDIA = {"png": "image/png", "zip": "application/zip", "json": "application/json"}
 
 
@@ -97,6 +99,35 @@ async def _flow_agent(session: AsyncSession, target: str) -> str:
         )
         await session.flush()
     return FLOW_AGENT_ID
+
+
+def terminal_history_path() -> Path:
+    return Path(__file__).resolve().parents[3] / "data" / "terminal-history.json"
+
+
+def load_terminal_history(path: Path | None = None) -> list[dict]:
+    path = path or terminal_history_path()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    return data if isinstance(data, list) else []
+
+
+def append_terminal_history(record: dict, path: Path | None = None) -> None:
+    path = path or terminal_history_path()
+    items = load_terminal_history(path)
+    items.append(record)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(items[-HISTORY_LIMIT:], ensure_ascii=False), encoding="utf-8")
+
+
+def history_payload(items: list[dict]) -> dict:
+    counts: dict[str, int] = {}
+    for item in items:
+        key = str(item.get("flow_id") or "")
+        counts[key] = counts.get(key, 0) + 1
+    return {"items": list(reversed(items)), "counts": counts, "total": len(items)}
 
 
 def purge_old_artifacts(days: int = RETENTION_DAYS) -> int:
@@ -256,40 +287,94 @@ async def list_flow_runs(session: AsyncSession = Depends(get_db), limit: int = 2
 
 
 class FlowRunRequest(BaseModel):
-    flow_id: str = Field(min_length=1, max_length=64)
+    flow_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
     base_url: str | None = None
     headed: bool = False
     no_upload: bool = True
 
 
-@router.post("/flows/run")
-async def run_flow(body: FlowRunRequest):
-    """Ejecuta un flujo Playwright desde la plataforma. Devuelve la salida del comando."""
-    import asyncio
-    import os
-    import subprocess
-    import sys
-    from pathlib import Path
+@router.get("/flows/history")
+async def terminal_history():
+    """Historial de ejecuciones lanzadas desde la terminal (conteo por flujo y últimas corridas)."""
+    return history_payload(load_terminal_history())
 
-    ROOT = Path(__file__).resolve().parents[3]
-    flow_path = ROOT / "flows" / "definitions" / f"{body.flow_id}.yaml"
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+DEFINITIONS_DIR = REPO_ROOT / "flows" / "definitions"
+FLOW_RUN_TIMEOUT_S = 150
+_TOP_KEY = re.compile(r"^([a-z_]+):\s*(.*?)\s*$")
+
+
+def _scalar(value: str):
+    value = value.strip().strip("'\"")
+    if value.lower() in {"true", "false"}:
+        return value.lower() == "true"
+    return value
+
+
+def read_definition(path: Path) -> dict:
+    """Claves de primer nivel del YAML y cantidad de pasos, sin depender de pyyaml en el API."""
+    info: dict = {"id": path.stem, "file": path.name, "name": None, "target": None, "read_only": None, "own_test_target": False, "steps": 0}
+    in_steps = False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        match = _TOP_KEY.match(line)
+        if match:
+            key, value = match.groups()
+            in_steps = key == "steps"
+            if key in {"id", "name", "target", "read_only", "own_test_target"} and value:
+                info[key] = _scalar(value)
+            continue
+        if in_steps and re.match(r"^\s{0,4}- ", line):
+            info["steps"] += 1
+    return info
+
+
+@router.get("/flows/definitions")
+async def flow_definitions():
+    """Flujos disponibles en flows/definitions/ para la terminal."""
+    items = []
+    if DEFINITIONS_DIR.is_dir():
+        for path in sorted(DEFINITIONS_DIR.glob("*.y*ml")):
+            try:
+                items.append(read_definition(path))
+            except (OSError, UnicodeDecodeError):
+                continue
+    return {"items": items}
+
+
+def _self_url(request: Request | None) -> str:
+    """URL de este mismo API para que el runner suba el resultado al backend que lo lanzó."""
+    server = (request.scope.get("server") if request is not None else None) or ("127.0.0.1", 8000)
+    host, port = server[0], server[1]
+    if host in {"0.0.0.0", "::", ""}:
+        host = "127.0.0.1"
+    return f"http://{host}:{port}"
+
+
+def _flow_command(body: FlowRunRequest, request: Request | None = None) -> tuple[list[str], dict]:
+    import os
+    import sys
+
+    flow_path = DEFINITIONS_DIR / f"{body.flow_id}.yaml"
     if not flow_path.is_file():
         raise HTTPException(404, f"Flujo no encontrado: {body.flow_id}")
-
     env = os.environ.copy()
-    env["PYTHONPATH"] = str(ROOT / "flows") + os.pathsep + env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = str(REPO_ROOT / "flows") + os.pathsep + env.get("PYTHONPATH", "")
     env["PYTHONIOENCODING"] = "utf-8"
-    env["ZENTRIKS_URL"] = "http://127.0.0.1:8000"
-    # Asegura que el subprocess tenga el secreto de ingesta (lo carga pydantic-settings desde .env, no desde os.environ)
+    env["PYTHONUNBUFFERED"] = "1"
+    env.setdefault("ZENTRIKS_URL", _self_url(request))
+    # El secreto de ingesta lo carga pydantic-settings desde .env, no está en os.environ.
     if not env.get("INGEST_SECRET"):
         try:
             from app.config import get_settings
+
             env["INGEST_SECRET"] = get_settings().ingest_secret
         except Exception:
             pass
     if body.base_url:
         env["EXT_BASE_URL"] = body.base_url
-
     cmd = [sys.executable, "-m", "zentriks_flows", "run", str(flow_path)]
     if body.base_url:
         cmd.extend(["--base-url", body.base_url])
@@ -297,45 +382,136 @@ async def run_flow(body: FlowRunRequest):
         cmd.append("--headed")
     if body.no_upload:
         cmd.append("--no-upload")
+    return cmd, env
+
+
+def _flow_result(flow_id: str, returncode: int, output: str) -> dict:
+    run_match = re.search(r"run\s+([0-9a-f-]{36})", output, re.IGNORECASE)
+    artifacts = []
+    flows_dir = REPO_ROOT / "data" / "flows"
+    if flows_dir.is_dir():
+        # Carpeta más reciente del flujo.
+        for folder in sorted(flows_dir.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
+            if folder.name.startswith(flow_id) and folder.is_dir():
+                artifacts = [{"name": f.name, "bytes": f.stat().st_size} for f in folder.iterdir() if f.is_file()]
+                break
+    return {
+        "flow_id": flow_id,
+        "returncode": returncode,
+        "output": output[-4000:],
+        "status": "passed" if returncode == 0 else "failed",
+        "run_id": run_match.group(1) if run_match else None,
+        "artifacts": artifacts,
+    }
+
+
+def _record_history(body: FlowRunRequest, result: dict, started: float) -> None:
+    append_terminal_history(
+        {
+            "flow_id": body.flow_id,
+            "status": result["status"],
+            "returncode": result["returncode"],
+            "run_id": result["run_id"],
+            "base_url": body.base_url,
+            "duration_ms": int((time.monotonic() - started) * 1000),
+            "at": datetime.now(timezone.utc).isoformat(),
+        }
+    )
+
+
+@router.post("/flows/run")
+async def run_flow(body: FlowRunRequest, request: Request):
+    """Ejecuta un flujo Playwright desde la plataforma. Devuelve la salida al terminar."""
+    cmd, env = _flow_command(body, request)
+    started = time.monotonic()
+    result = await _execute_flow(cmd, env, REPO_ROOT, body.flow_id)
+    _record_history(body, result, started)
+    return result
+
+
+async def _execute_flow(cmd: list[str], env: dict, root: Path, flow_id: str) -> dict:
+    import asyncio
+    import subprocess
 
     try:
-        proc = await asyncio.to_thread(
-            subprocess.run,
-            cmd,
-            capture_output=True,
-            text=True,
-            timeout=150,
-            env=env,
-            cwd=ROOT,
-        )
-        output = proc.stdout or ""
-        if proc.stderr:
-            output += "\n" + proc.stderr
-        # Extrae el run_id de la salida
-        import re
-        run_match = re.search(r"run\s+([0-9a-f-]{36})", output, re.IGNORECASE)
-        run_id = run_match.group(1) if run_match else None
-        # Lista artefactos del directorio de salida
-        artifacts = []
-        flows_dir = ROOT / "data" / "flows"
-        if flows_dir.is_dir():
-            # Busca el directorio más reciente del flujo
-            for folder in sorted(flows_dir.iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
-                if folder.name.startswith(body.flow_id) and folder.is_dir():
-                    for f in folder.iterdir():
-                        if f.is_file():
-                            artifacts.append({"name": f.name, "bytes": f.stat().st_size})
-                    break
-        return {
-            "flow_id": body.flow_id,
-            "returncode": proc.returncode,
-            "output": output[-4000:],
-            "status": "passed" if proc.returncode == 0 else "failed",
-            "run_id": run_id,
-            "artifacts": artifacts,
-        }
+        proc = await asyncio.to_thread(subprocess.run, cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=FLOW_RUN_TIMEOUT_S, env=env, cwd=root)
     except subprocess.TimeoutExpired:
-        return {"flow_id": body.flow_id, "returncode": -1, "output": "Timeout: el flujo superó 150 s", "status": "failed", "run_id": None, "artifacts": []}
+        return {"flow_id": flow_id, "returncode": -1, "output": f"Timeout: el flujo superó {FLOW_RUN_TIMEOUT_S} s", "status": "failed", "run_id": None, "artifacts": []}
     except Exception as exc:
-        return {"flow_id": body.flow_id, "returncode": -1, "output": f"Error: {exc}", "status": "failed", "run_id": None, "artifacts": []}
+        return {"flow_id": flow_id, "returncode": -1, "output": f"Error: {exc}", "status": "failed", "run_id": None, "artifacts": []}
+    output = proc.stdout or ""
+    if proc.stderr:
+        output += "\n" + proc.stderr
+    return _flow_result(flow_id, proc.returncode, output)
 
+
+def _stream_process(cmd: list[str], env: dict, root: Path, emit) -> int:
+    """Corre el proceso en un hilo y emite cada línea apenas sale. Devuelve el código de salida."""
+    import subprocess
+    import threading
+
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", env=env, cwd=root, bufsize=1)
+    timed_out = threading.Event()
+
+    def kill() -> None:
+        timed_out.set()
+        proc.kill()
+
+    killer = threading.Timer(FLOW_RUN_TIMEOUT_S, kill)
+    killer.start()
+    try:
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            emit(line.rstrip("\r\n"))
+        code = proc.wait()
+    finally:
+        killer.cancel()
+    if timed_out.is_set():
+        emit(f"Timeout: el flujo superó {FLOW_RUN_TIMEOUT_S} s")
+        return -1
+    return code
+
+
+@router.post("/flows/run/stream")
+async def run_flow_stream(body: FlowRunRequest, request: Request):
+    """Igual que /flows/run pero devuelve NDJSON: una línea {"type":"line"} por cada línea de salida
+    y al final {"type":"result", ...}. La terminal la lee con fetch + ReadableStream."""
+    import asyncio
+
+    from fastapi.responses import StreamingResponse
+
+    cmd, env = _flow_command(body, request)
+    loop = asyncio.get_running_loop()
+    queue: asyncio.Queue = asyncio.Queue()
+    lines: list[str] = []
+
+    def emit(text: str) -> None:
+        loop.call_soon_threadsafe(queue.put_nowait, ("line", text))
+
+    async def produce() -> None:
+        try:
+            code = await asyncio.to_thread(_stream_process, cmd, env, REPO_ROOT, emit)
+        except Exception as exc:  # noqa: BLE001 - se informa en la salida
+            await queue.put(("line", f"Error: {exc}"))
+            code = -1
+        await asyncio.sleep(0)  # deja pasar las últimas líneas encoladas desde el hilo
+        await queue.put(("done", code))
+
+    async def body_iter():
+        task = asyncio.create_task(produce())
+        started = time.monotonic()
+        try:
+            while True:
+                kind, value = await queue.get()
+                if kind == "line":
+                    lines.append(value)
+                    yield json.dumps({"type": "line", "text": value}, ensure_ascii=False) + "\n"
+                elif kind == "done":
+                    result = _flow_result(body.flow_id, value, "\n".join(lines))
+                    _record_history(body, result, started)
+                    yield json.dumps({"type": "result", **result}, ensure_ascii=False) + "\n"
+                    break
+        finally:
+            await task
+
+    return StreamingResponse(body_iter(), media_type="application/x-ndjson")
