@@ -30,7 +30,7 @@ export function PublicLayout() {
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 border-b border-[#E6EEF8] bg-white/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4">
           <Link to="/" aria-label="Zentriks">
             <Logo />
           </Link>
@@ -67,12 +67,12 @@ export function PublicLayout() {
       </header>
       <Outlet />
       <footer className="border-t border-[#E6EEF8] px-4 py-8 text-sm text-[#7A8699]">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="mx-auto flex max-w-6xl flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <Logo />
             <p className="mt-2 max-w-sm">{t.footer.note}</p>
           </div>
-          <div className="flex gap-6">
+          <div className="flex flex-wrap gap-4 sm:gap-6">
             <Link to="/tools">{t.nav.tools}</Link>
             <Link to="/docs">{t.nav.docs}</Link>
             <Link to="/app/demo">Demo Lab</Link>
@@ -116,10 +116,10 @@ export function HomePage() {
   ];
   return (
     <main>
-      <section id="product" className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 sm:grid-cols-2">
+      <section id="product" className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:py-16 sm:grid-cols-2">
         <div>
           <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-accent-soft">{t.hero.eyebrow}</p>
-          <h1 className="mt-3 font-display text-4xl font-semibold leading-tight text-ink md:text-5xl">{t.hero.title}</h1>
+          <h1 className="mt-3 font-display text-2xl sm:text-3xl font-semibold leading-tight text-ink sm:text-4xl md:text-5xl">{t.hero.title}</h1>
           <p className="mt-4 max-w-xl text-lg text-muted">{t.hero.subtitle}</p>
           <div className="mt-6 flex flex-wrap gap-3">
             <Link to="/app/demo">
@@ -158,12 +158,12 @@ export function HomePage() {
       </section>
       <section className="mx-auto max-w-6xl px-4 py-8">
         <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-accent-soft">{t.problem.eyebrow}</p>
-        <h2 className="mt-2 font-display text-3xl font-semibold">{t.problem.title}</h2>
+        <h2 className="mt-2 font-display text-2xl sm:text-3xl font-semibold">{t.problem.title}</h2>
         <p className="mt-3 max-w-3xl text-muted">{t.problem.body}</p>
       </section>
       <section id="tools" className="mx-auto max-w-6xl px-4 py-8">
         <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-accent-soft">{t.ecosystem.eyebrow}</p>
-        <h2 className="mt-2 font-display text-3xl font-semibold">{t.ecosystem.title}</h2>
+        <h2 className="mt-2 font-display text-2xl sm:text-3xl font-semibold">{t.ecosystem.title}</h2>
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {toolOrder.map((slug) => (
             <Link key={slug} to={slug === "demo" ? "/tools/demo" : `/tools/${slug}`} className="rounded-card border border-line bg-white p-5 shadow-card hover:border-accent/40">
@@ -176,8 +176,8 @@ export function HomePage() {
       </section>
       <section id="how" className="mx-auto max-w-6xl px-4 py-8">
         <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-accent-soft">{t.how.eyebrow}</p>
-        <h2 className="mt-2 font-display text-3xl font-semibold">{t.how.title}</h2>
-        <ol className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <h2 className="mt-2 font-display text-2xl sm:text-3xl font-semibold">{t.how.title}</h2>
+        <ol className="mt-6 grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
           {t.how.steps.map((step, index) => (
             <li key={step} className="rounded-card border border-line bg-white p-4">
               <span className="grid h-7 w-7 place-items-center rounded-full bg-accent/10 text-xs font-extrabold text-accent-soft">{index + 1}</span>
@@ -189,14 +189,14 @@ export function HomePage() {
       </section>
       <section className="mx-auto max-w-6xl px-4 py-8">
         <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-accent-soft">{t.caseStudy.eyebrow}</p>
-        <h2 className="mt-2 font-display text-3xl font-semibold">{t.caseStudy.title}</h2>
+        <h2 className="mt-2 font-display text-2xl sm:text-3xl font-semibold">{t.caseStudy.title}</h2>
         <p className="mt-3 max-w-3xl text-muted">{t.caseStudy.body}</p>
         <p className="mt-3 text-sm font-semibold text-accent">{t.caseStudy.tag}</p>
       </section>
       <section className="mx-auto grid max-w-6xl gap-6 px-4 py-8 sm:grid-cols-2">
         <div>
           <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-accent-soft">{t.architecture.eyebrow}</p>
-          <h2 className="mt-2 font-display text-3xl font-semibold">{t.architecture.title}</h2>
+          <h2 className="mt-2 font-display text-2xl sm:text-3xl font-semibold">{t.architecture.title}</h2>
           <p className="mt-3 text-muted">{t.architecture.body}</p>
         </div>
         <svg viewBox="0 0 520 180" className="w-full rounded-card border border-line bg-white p-2" role="img" aria-label={t.architecture.title}>
@@ -215,7 +215,7 @@ export function HomePage() {
       </section>
       <section className="mx-auto max-w-6xl px-4 py-8">
         <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-accent-soft">{t.dev.eyebrow}</p>
-        <h2 className="mt-2 font-display text-3xl font-semibold">{t.dev.title}</h2>
+        <h2 className="mt-2 font-display text-2xl sm:text-3xl font-semibold">{t.dev.title}</h2>
         <p className="mt-3 max-w-3xl text-muted">{t.dev.body}</p>
         <pre className="mt-4 overflow-auto rounded-card bg-navy p-4 text-xs leading-relaxed text-ice">{`curl -s http://127.0.0.1:8000/api/v1/health
 
@@ -232,8 +232,8 @@ export function HomePage() {
       </section>
       <section className="mx-auto max-w-6xl px-4 py-8">
         <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-accent-soft">{t.usecases.eyebrow}</p>
-        <h2 className="mt-2 font-display text-3xl font-semibold">{t.usecases.title}</h2>
-        <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <h2 className="mt-2 font-display text-2xl sm:text-3xl font-semibold">{t.usecases.title}</h2>
+        <ul className="mt-4 grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           {t.usecases.items.map((item) => (
             <li key={item} className="rounded-card border border-line bg-white px-4 py-5 text-sm font-semibold">
               {item}
@@ -243,13 +243,13 @@ export function HomePage() {
       </section>
       <section className="mx-auto max-w-6xl px-4 py-8">
         <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-accent-soft">{t.security.eyebrow}</p>
-        <h2 className="mt-2 font-display text-3xl font-semibold">{t.security.title}</h2>
+        <h2 className="mt-2 font-display text-2xl sm:text-3xl font-semibold">{t.security.title}</h2>
         <p className="mt-3 max-w-3xl text-muted">{t.security.body}</p>
       </section>
       <section className="mx-auto mb-16 max-w-6xl px-4">
         <div className="rounded-card border border-line bg-white px-6 py-8 shadow-card sm:flex sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-display text-3xl font-semibold">{t.closing.title}</h2>
+            <h2 className="font-display text-2xl sm:text-3xl font-semibold">{t.closing.title}</h2>
             <p className="mt-2 text-muted">{t.closing.body}</p>
           </div>
           <Link to="/app/demo" className="mt-4 inline-block md:mt-0">
@@ -266,7 +266,7 @@ export function ToolsPage() {
   const tools = toolText[lang];
   return (
     <main className="mx-auto max-w-6xl px-4 py-12">
-      <h1 className="font-display text-4xl font-semibold">{t.toolsPage.title}</h1>
+      <h1 className="font-display text-3xl sm:text-4xl font-semibold">{t.toolsPage.title}</h1>
       <p className="mt-3 text-muted">{t.toolsPage.intro}</p>
       <div className="mt-8 grid gap-4 sm:grid-cols-2">
         {toolOrder.map((slug) => (
@@ -296,7 +296,7 @@ export function ToolDetailPage() {
   return (
     <main className="mx-auto max-w-3xl px-4 py-12">
       <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-accent-soft">{item.name}</p>
-      <h1 className="mt-2 font-display text-4xl font-semibold">{item.summary}</h1>
+      <h1 className="mt-2 font-display text-3xl sm:text-4xl font-semibold">{item.summary}</h1>
       <div className="mt-8 space-y-4">
         {blocks.map(([title, body]) => (
           <section key={title} className="rounded-card border border-line bg-white p-5">
@@ -316,7 +316,7 @@ export function DocsPage() {
   const { t } = useI18n();
   return (
     <main className="mx-auto max-w-3xl px-4 py-12">
-      <h1 className="font-display text-4xl font-semibold">{t.docs.title}</h1>
+      <h1 className="font-display text-3xl sm:text-4xl font-semibold">{t.docs.title}</h1>
       <p className="mt-3 text-muted">{t.docs.intro}</p>
       <div className="mt-6 flex gap-3">
         <Link to="/docs/api">
@@ -337,7 +337,7 @@ export function DocsApiPage() {
   const { t } = useI18n();
   return (
     <main className="mx-auto max-w-3xl px-4 py-12">
-      <h1 className="font-display text-4xl font-semibold">{t.docs.apiTitle}</h1>
+      <h1 className="font-display text-3xl sm:text-4xl font-semibold">{t.docs.apiTitle}</h1>
       <p className="mt-3 text-muted">Base <code>/api/v1</code>. OpenAPI en <code>/docs</code> del backend.</p>
       <pre className="mt-4 overflow-auto rounded-card bg-navy p-4 text-xs leading-relaxed text-ice">{`POST /invoke
 {
@@ -356,7 +356,7 @@ export function DocsSdkPage() {
   const { t } = useI18n();
   return (
     <main className="mx-auto max-w-3xl px-4 py-12">
-      <h1 className="font-display text-4xl font-semibold">{t.docs.sdkTitle}</h1>
+      <h1 className="font-display text-3xl sm:text-4xl font-semibold">{t.docs.sdkTitle}</h1>
       <p className="mt-3 text-muted">{t.hero.snippet}</p>
       <pre className="mt-4 overflow-auto rounded-card bg-navy p-4 text-xs leading-relaxed text-ice">{`from zentriks_sdk import ZentriksClient
 
@@ -372,7 +372,7 @@ export function NotFoundPage() {
   const { t } = useI18n();
   return (
     <main className="mx-auto max-w-xl px-4 py-24 text-center">
-      <h1 className="font-display text-4xl font-semibold">{t.notFound.title}</h1>
+      <h1 className="font-display text-3xl sm:text-4xl font-semibold">{t.notFound.title}</h1>
       <p className="mt-3 text-muted">{t.notFound.body}</p>
       <Link to="/" className="mt-6 inline-block">
         <Button>{t.notFound.home}</Button>
