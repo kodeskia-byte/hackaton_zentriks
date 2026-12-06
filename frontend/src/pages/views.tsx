@@ -407,7 +407,10 @@ export function LaunchPage({ chaosFirst = false }: { chaosFirst?: boolean }) {
 
   return (
     <div className="space-y-4">
-      <h1 className="font-display text-3xl font-semibold">{chaosFirst ? t.app.chaos : t.app.stress}</h1>
+      <div className="flex items-center gap-3">
+        {!chaosFirst ? <img src="/z-stress.png" alt="Z-Stress" className="h-14 w-14 shrink-0 rounded-xl object-cover shadow-card" /> : null}
+        <h1 className="font-display text-3xl font-semibold">{chaosFirst ? t.app.chaos : t.app.stress}</h1>
+      </div>
       <PageIntro label={t.guides.label} how={t.guides.how} body={chaosFirst ? t.guides.chaos.body : t.guides.stress.body} points={chaosFirst ? t.guides.chaos.points : t.guides.stress.points} />
       {chaosBlocked ? <ErrorNote message="Chaos no está integrado en este agente. Hace falta que sus dependencias reciban el run_id, como tools-demo." /> : null}
       {error ? <ErrorNote message={error} /> : null}
