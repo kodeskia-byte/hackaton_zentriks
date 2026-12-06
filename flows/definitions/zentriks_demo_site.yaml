@@ -1,0 +1,13 @@
+id: zentriks_demo_site
+name: Flujo de prueba en el sitio demo de Zentriks
+target: ${EXT_BASE_URL}
+own_test_target: true
+read_only: true
+policy_id: flows-policy
+steps:
+  - goto: /
+  - expect_visible: "[data-testid=product-list]"
+  - expect_text: {selector: "h1", contains: "Tienda demo"}
+  - click: {selector: "[data-testid=add-to-cart-SKU-200]", safe: true}
+  - wait: {value: 2}
+  - screenshot: catalogo
