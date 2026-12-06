@@ -1,0 +1,90 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  tools-demo:
+    image: ghcr.io/kodeskia-byte/hackaton_zentriks/tools-demo:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8082/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  agent-demo:
+    image: ghcr.io/kodeskia-byte/hackaton_zentriks/agent-demo:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    logging: *default-logging
+    env_file:
+      - .env
+    environment:
+      DEMO_TOOLS_URL: http://tools-demo:8082
+      INGEST_URL: http://backend:8000/api/v1/ingest/spans
+    depends_on:
+      tools-demo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    image: ghcr.io/kodeskia-byte/hackaton_zentriks/backend:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    logging: *default-logging
+    env_file:
+      - .env
+    volumes:
+      - zentriks-data:/data
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      agent-demo:
+        condition: service_healthy
+      tools-demo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  frontend:
+    image: ghcr.io/kodeskia-byte/hackaton_zentriks/frontend:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    logging: *default-logging
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:80/"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    env_file:
+      - .env
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro,Z
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      frontend:
+        condition: service_healthy
+
+volumes:
+  zentriks-data:
+  caddy_data:
+  caddy_config:
