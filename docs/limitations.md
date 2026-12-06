@@ -10,3 +10,5 @@
 - Sin workers distribuidos, OTLP, SSO, billing ni multi-tenant.
 - El logo geométrico es una marca temporal de la consola, no el logotipo corporativo de Zentriks.
 - La paleta sigue zentriks.cl (fondo hielo, tinta `#06163B`, acento `#1B17FF`) en lugar del tema oscuro del prompt maestro.
+- Flujos Playwright: `external_readonly_login` quedó pendiente de ejecución manual con credenciales reales (los selectores del área privada y del botón de logout no se pudieron confirmar sin sesión). Un run de flujo no se «repite» desde la consola: se vuelve a correr el YAML. El rate limit por dominio vive en `data/flows-rate.json` de la máquina que ejecuta el runner.
+

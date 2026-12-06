@@ -1,0 +1,22 @@
+id: dummy_shop_checkout
+name: Compra en la tienda dummy (carrito → cupón → checkout)
+target: ${DUMMY_URL}
+own_test_target: true
+read_only: false          # el dummy es nuestro: se permite agregar al carrito y comprar (simulado)
+policy_id: flows-policy
+steps:
+  - goto: /
+  - expect_visible: "[data-testid=product-list]"
+  - click: {selector: "[data-testid=add-to-cart-SKU-200]", safe: true}
+  - expect_text: {selector: "[data-testid=cart-count]", attribute: data-count, contains: "1"}
+  - goto: /carrito
+  - expect_visible: "[data-testid=cart-item-SKU-200]"
+  - screenshot: carrito
+  - click: {selector: "[data-testid=go-to-checkout]", safe: true}
+  - expect_url: {contains: /checkout}
+  - fill: {selector: "[data-testid=coupon-input]", text: DEMO10}
+  - click: {selector: "[data-testid=coupon-apply]", safe: true}
+  - expect_text: {selector: "[data-testid=cart-total]", attribute: data-total, contains: "17991"}
+  - click: {selector: "[data-testid=checkout-button]", safe: true}
+  - expect_visible: "[data-testid=order-confirmation]"
+  - screenshot: confirmacion

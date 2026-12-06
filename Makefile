@@ -1,4 +1,4 @@
-.PHONY: test up down smoke demo dev verify
+.PHONY: test up down smoke demo dev verify flows
 
 PY := .venv/bin/python
 
@@ -7,6 +7,7 @@ test:
 	cd tools-demo && ../$(PY) -m pytest
 	cd agent-demo && ../$(PY) -m pytest
 	cd sdk && PYTHONPATH=. ../$(PY) -m pytest
+	cd flows && ../$(PY) -m pytest
 	cd frontend && npm test && npm run build
 
 up:
@@ -20,6 +21,12 @@ smoke:
 
 demo:
 	$(PY) scripts/run_demo.py
+
+# Flujos Playwright: make flows FLOW=dummy_shop_checkout (lee DUMMY_URL, INGEST_SECRET y EXT_* de .env)
+FLOW ?= dummy_shop_checkout
+flows:
+	@eval "$$(sed -e 's/\r$$//' -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$$/d' -e 's/^/export /' .env)"; \
+	PYTHONPATH=flows $(PY) -m zentriks_flows run flows/definitions/$(FLOW).yaml
 
 # Verificación de punta a punta (servicios arriba con `make dev`). DUMMY_URL opcional.
 verify:

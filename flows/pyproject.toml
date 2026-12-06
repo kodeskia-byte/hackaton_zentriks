@@ -1,0 +1,13 @@
+[project]
+name = "zentriks-flows"
+version = "0.1.0"
+description = "Flujos web con Playwright para Zentriks (Equipo Zentriks)"
+requires-python = ">=3.12"
+dependencies = ["playwright>=1.48", "pyyaml>=6.0"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["zentriks_flows*"]

@@ -122,13 +122,25 @@ def _fmt(value) -> str:
     return "-" if value is None else f"{value:.2f}"
 
 
+def _env_file_value(name: str) -> str:
+    """Lee una variable de .env sin imprimirla (para INGEST_SECRET cuando el verify corre fuera de make dev)."""
+    path = ROOT / ".env"
+    if not path.is_file():
+        return ""
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.strip().startswith(f"{name}="):
+            return line.split("=", 1)[1].strip()
+    return ""
+
+
 def chaos(kind: str, probability: float, first_attempt_only: bool = True) -> dict:
     return {"type": kind, "probability": probability, "delay_ms": 0, "first_attempt_only": first_attempt_only, "seed": 42}
 
 
 class Verifier:
-    def __init__(self, api: Api, dummy_url: str | None, skip_cli: bool):
+    def __init__(self, api: Api, dummy_url: str | None, skip_cli: bool, with_external: bool = False):
         self.api = api
+        self.with_external = with_external
         self.dummy = dummy_url.rstrip("/") if dummy_url else None
         self.skip_cli = skip_cli
         self.results: list[dict] = []
@@ -376,14 +388,50 @@ class Verifier:
         if self.api.exists("/api/v1/flows"):
             self.flows()
         else:
-            self.add("Flows", "flujo Playwright como run", SKIP, "endpoint /api/v1/flows no existe en esta rama")
+            self.add("Flows", "dummy_shop_checkout como run", SKIP, "endpoint /api/v1/flows no existe en esta rama")
         if self.api.exists("/api/v1/api-keys"):
             self.api_keys()
         else:
             self.add("API keys", "crear key y leer con ella", SKIP, "endpoint /api/v1/api-keys no existe en esta rama")
 
-    def flows(self):  # se completa con la etapa de flujos
-        self.add("Flows", "flujo Playwright como run", SKIP, "pendiente")
+    def flows(self):
+        try:
+            import playwright  # noqa: F401
+        except ImportError:
+            self.add("Flows", "dummy_shop_checkout como run", SKIP, "Playwright no instalado (pip install -r flows/requirements.txt)")
+            self.add("Flows", "external_readonly_login", SKIP, "Playwright no instalado")
+            return
+        env = {**os.environ, "PYTHONPATH": str(ROOT / "flows") + os.pathsep + os.environ.get("PYTHONPATH", ""), "ZENTRIKS_URL": self.api.base}
+        env.setdefault("INGEST_SECRET", _env_file_value("INGEST_SECRET"))
+        if not env.get("INGEST_SECRET"):
+            self.add("Flows", "dummy_shop_checkout como run", SKIP, "falta INGEST_SECRET en el entorno o en .env")
+        elif not self.dummy:
+            self.add("Flows", "dummy_shop_checkout como run", SKIP, "sin --dummy-url / DUMMY_URL")
+        else:
+
+            def dummy_flow():
+                cmd = [sys.executable, "-m", "zentriks_flows", "run", str(ROOT / "flows" / "definitions" / "dummy_shop_checkout.yaml"), "--base-url", self.dummy]
+                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=150, env={**env, "DUMMY_URL": self.dummy}, cwd=ROOT)
+                latest = (self.api.call("GET", "/api/v1/flows?limit=1").get("items") or [None])[0]
+                if not latest or (latest.get("flow") or {}).get("id") != "dummy_shop_checkout":
+                    return FAIL, f"exit {proc.returncode} · el run no apareció · {proc.stderr.strip()[-120:]}"
+                artifacts = self.api.call("GET", f"/api/v1/runs/{latest['id']}/artifacts").get("items") or []
+                gate = self.api.call("GET", f"/api/v1/runs/{latest['id']}/gate").get("result")
+                ok = proc.returncode == 0 and latest["mode"] == "flow" and artifacts and gate == "PASS"
+                return (PASS if ok else FAIL), f"run mode=flow · {len(artifacts)} artefactos · gate {gate} · exit {proc.returncode}"
+
+            self.guarded("Flows", "dummy_shop_checkout como run", dummy_flow)
+        if not (self.with_external and os.environ.get("EXT_USER") and os.environ.get("EXT_PASS")):
+            self.add("Flows", "external_readonly_login", SKIP, "solo con --with-external y EXT_USER/EXT_PASS en el entorno")
+            return
+
+        def external():
+            cmd = [sys.executable, "-m", "zentriks_flows", "run", str(ROOT / "flows" / "definitions" / "external_readonly_login.yaml")]
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=150, env={**env, "EXT_BASE_URL": os.environ.get("EXT_BASE_URL", "")}, cwd=ROOT)
+            last = proc.stdout.strip().splitlines()[-2:] if proc.stdout.strip() else [proc.stderr.strip()[-120:]]
+            return (PASS if proc.returncode == 0 else FAIL), " · ".join(last)[:150]
+
+        self.guarded("Flows", "external_readonly_login (solo lectura)", external)
 
     def api_keys(self):  # se completa con la etapa de API
         self.add("API keys", "crear key y leer con ella", SKIP, "pendiente")
@@ -466,6 +514,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dummy-url", default=os.environ.get("DUMMY_URL", ""), help="sitio dummy (o env DUMMY_URL); sin él, sus checks quedan en SKIP")
     parser.add_argument("--health-timeout", type=float, default=20)
     parser.add_argument("--skip-cli", action="store_true", help="no ejecutar el CLI zentriks gate")
+    parser.add_argument("--with-external", action="store_true", help="incluye el flujo real de solo lectura (requiere EXT_USER/EXT_PASS)")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--out", default="", help="guarda el reporte JSON (p. ej. data/verify-report.json)")
     parser.add_argument("--markdown", action="store_true", help="imprime además la tabla en Markdown")
@@ -478,7 +527,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     print(f"Zentriks {health.get('version')} en {api.base} · dummy: {args.dummy_url or 'no'}", file=sys.stderr)
     started = time.monotonic()
-    results = Verifier(api, args.dummy_url or None, args.skip_cli).run_all()
+    results = Verifier(api, args.dummy_url or None, args.skip_cli, args.with_external).run_all()
     summary = summarize(results)
     report = {
         "generated_at": datetime.now(timezone.utc).isoformat(),

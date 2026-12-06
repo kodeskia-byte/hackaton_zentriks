@@ -144,6 +144,15 @@ export const es = {
     allStatuses: "Todos los estados",
     allModes: "Todos los modos",
   },
+  flows: {
+    title: "Pasos del flujo",
+    intro: "Cada paso del navegador es una tarea: pasa o falla. Las capturas ocultan los campos de contraseña.",
+    trace: "Descargar trace de Playwright",
+    traceHint: "Ábrelo con npx playwright show-trace o en trace.playwright.dev.",
+    noArtifacts: "Este run no tiene capturas.",
+    target: "Destino",
+    readOnly: "solo lectura",
+  },
   alerts: {
     gateTitle: "Alerta de guardia",
     settingsTitle: "Alertas por llamada",
@@ -532,6 +541,15 @@ export const en: Dictionary = {
     filterTo: "To",
     allStatuses: "All statuses",
     allModes: "All modes",
+  },
+  flows: {
+    title: "Flow steps",
+    intro: "Each browser step is a task: it passes or fails. Screenshots hide password fields.",
+    trace: "Download Playwright trace",
+    traceHint: "Open it with npx playwright show-trace or at trace.playwright.dev.",
+    noArtifacts: "This run has no screenshots.",
+    target: "Target",
+    readOnly: "read-only",
   },
   alerts: {
     gateTitle: "On-call alert",

@@ -1,0 +1,24 @@
+id: dummy_orders
+name: Cuenta y pedidos en la tienda dummy (login de demo → pedidos → logout)
+target: ${DUMMY_URL}
+own_test_target: true
+read_only: false
+policy_id: flows-policy
+steps:
+  - goto: /login
+  - expect_visible: "[data-testid=login-form]"
+  # Credenciales FICTICIAS y públicas del dummy (visibles en /docs). Igual se enmascaran.
+  - fill: {selector: "[data-testid=login-user]", text: cliente.demo@example.com, login: true}
+  - fill: {selector: "[data-testid=login-pass]", text: demo1234, login: true, secret: true}
+  - click: {selector: "[data-testid=login-submit]", safe: true}
+  - expect_url: {contains: /cuenta}
+  - expect_visible: "[data-testid=orders-list]"
+  - expect_text: {selector: "[data-testid=order-status-ORD-1001]", attribute: data-status, contains: shipped}
+  - screenshot: cuenta
+  - goto: /pedidos
+  - fill: {selector: "[data-testid=order-lookup-input]", text: ORD-9999}
+  - click: {selector: "[data-testid=order-lookup-submit]", safe: true}
+  - expect_text: {selector: "[data-testid=order-status-ORD-9999]", attribute: data-status, contains: not_found}
+  - goto: /cuenta
+  - logout: {selector: "[data-testid=logout-button]", then_goto: /cuenta}
+  - expect_url: {contains: /login}

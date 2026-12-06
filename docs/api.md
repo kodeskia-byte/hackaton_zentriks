@@ -51,3 +51,7 @@ Alertas: `GET /alerts/status`, `GET /alerts/events?run_id=`, `POST /alerts/test-
 `make verify` (o `python scripts/verify_all.py`, `.\scripts\verify_all.ps1` en Windows) con los servicios arriba. `--dummy-url` o `DUMMY_URL`
 activa los checks del dummy; sin URL quedan en SKIP. Exit 0 sin FAIL, 1 con algún FAIL, 2 si los servicios no responden.
 Reporte: `--json` y `--out data/verify-report.json`. Última tabla: `docs/verification.md`.
+
+Flujos Playwright (ver `docs/flows.md`): `POST /ingest/flow-run` y `POST /ingest/flow-run/{run_id}/artifacts/{name}` (X-Ingest-Secret),
+`GET /runs/{id}/artifacts`, `GET /runs/{id}/artifacts/{name}` y `GET /flows`. Los runs quedan con `mode="flow"` y política `flows-policy`.
+

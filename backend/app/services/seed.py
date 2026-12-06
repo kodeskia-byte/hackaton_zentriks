@@ -61,6 +61,18 @@ DEMO_POLICY = {
     "require_no_unauthorized_actions": False,
 }
 
+# Flujos Playwright: cada paso cuenta como tarea; todos deben pasar.
+FLOWS_POLICY = {
+    "name": "flows-policy",
+    "min_evaluated_tasks": 1,
+    "min_evaluation_coverage": 1.0,
+    "min_functional_success": 1.0,
+    "max_p95_ms": 15000,
+    "max_cost_per_task_usd": None,
+    "max_retries_per_task": None,
+    "require_no_unauthorized_actions": False,
+}
+
 
 async def ensure_seed(session: AsyncSession, settings: Settings) -> None:
     version = await session.get(SchemaMeta, "schema_version")
@@ -134,5 +146,7 @@ async def ensure_seed(session: AsyncSession, settings: Settings) -> None:
     policy = await session.get(Policy, "demo-policy")
     if policy is None:
         session.add(Policy(id="demo-policy", name=DEMO_POLICY["name"], body=DEMO_POLICY, created_at=now, updated_at=now))
+    if await session.get(Policy, "flows-policy") is None:
+        session.add(Policy(id="flows-policy", name=FLOWS_POLICY["name"], body=FLOWS_POLICY, created_at=now, updated_at=now))
 
     await session.execute(select(SchemaMeta).limit(1))

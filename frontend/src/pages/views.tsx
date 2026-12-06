@@ -636,13 +636,14 @@ export function RunDetailPage() {
               {alertStatus === "suppressed" ? t.alerts.suppressedChip : t.alerts.sent} · {alertLabel(t, alertStatus)}
             </span>
           ) : null}
-          {active ? <Button variant="danger" onClick={cancel}>{t.common.cancel}</Button> : <Button variant="ghost" onClick={repeat}>Repetir</Button>}
+          {active ? <Button variant="danger" onClick={cancel}>{t.common.cancel}</Button> : run.data.mode === "flow" ? null : <Button variant="ghost" onClick={repeat}>Repetir</Button>}
           <Button variant="ghost" onClick={() => download("json")}>JSON</Button>
           <Button variant="ghost" onClick={() => download("csv")}>CSV</Button>
         </div>
       </div>
       <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.runDetail.body} points={t.guides.runDetail.points} />
       {run.data.error ? <ErrorNote message={run.data.error} /> : null}
+      {run.data.mode === "flow" ? <FlowSteps run={run.data} samples={samples.data?.items ?? []} /> : null}
       {!metrics ? <Empty title={t.common.empty} /> : (
         <>
           <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
@@ -839,6 +840,57 @@ export function GatePage() {
       ) : null}
       {report?.result === "FAIL" && runId ? <AlertBlock runId={runId} /> : null}
     </div>
+  );
+}
+
+function FlowSteps({ run, samples }: { run: Run; samples: Sample[] }) {
+  const { t } = useI18n();
+  const artifacts = useLoad<{ items: { name: string; url: string; bytes: number }[] }>(`/api/v1/runs/${run.id}/artifacts`);
+  const files = new Map((artifacts.data?.items ?? []).map((item) => [item.name, item.url]));
+  const flow = (run.config as { flow?: { target?: string; read_only?: boolean } }).flow;
+  const steps = [...samples].sort((a, b) => a.task_index - b.task_index);
+  const trace = files.get("trace.zip");
+  return (
+    <Card className="space-y-3">
+      <div>
+        <h2 className="font-semibold">{t.flows.title}</h2>
+        <p className="text-sm text-muted">{t.flows.intro}</p>
+        {flow?.target ? (
+          <p className="mt-1 text-xs text-muted">
+            {t.flows.target}: {flow.target}
+            {flow.read_only ? ` · ${t.flows.readOnly}` : ""}
+          </p>
+        ) : null}
+      </div>
+      <ol className="space-y-2">
+        {steps.map((sample) => {
+          const info = (sample.response ?? {}) as { step?: string; action?: string; error?: string | null; screenshot?: string | null };
+          const shot = info.screenshot ? files.get(info.screenshot) : undefined;
+          return (
+            <li key={sample.id} className="flex flex-wrap items-start gap-3 border-t border-line pt-2 text-sm">
+              <Badge status={sample.functional_pass ? "pass" : "fail"} />
+              <div className="min-w-0 flex-1">
+                <p className="break-words">
+                  <strong>{sample.task_index + 1}.</strong> {info.step ?? sample.scenario_id}
+                </p>
+                <p className="text-xs text-muted">{ms(sample.latency_ms)}</p>
+                {info.error ? <p className="text-xs text-danger">{info.error}</p> : null}
+              </div>
+              {shot ? (
+                <a href={shot} target="_blank" rel="noreferrer">
+                  <img src={shot} alt={info.screenshot ?? ""} className="h-20 w-32 rounded border border-line object-cover object-top" loading="lazy" />
+                </a>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+      {trace ? (
+        <p className="text-sm">
+          <a className="font-semibold text-accent" href={trace}>{t.flows.trace}</a> <span className="text-muted">· {t.flows.traceHint}</span>
+        </p>
+      ) : artifacts.data && !artifacts.data.items.length ? <p className="text-sm text-muted">{t.flows.noArtifacts}</p> : null}
+    </Card>
   );
 }
 
