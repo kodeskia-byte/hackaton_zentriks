@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { alertsApi, api, type Agent, type AlertEvent, type AlertStatus, type Health, type Meta, type Page, type Run, type Sample, type Scenario, type Span } from "../api/client";
@@ -1200,6 +1200,70 @@ export function DemoPage() {
     </div>
   );
 }
+
+export function TerminalPage() {
+  const { t } = useI18n();
+  const [flowId, setFlowId] = useState("zentriks_demo_site");
+  const [baseUrl, setBaseUrl] = useState("https://zentriks-demo-site.vercel.app");
+  const [headed, setHeaded] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [output, setOutput] = useState("");
+  const [status, setStatus] = useState<string | null>(null);
+  const outputRef = useRef<HTMLPreElement>(null);
+
+  async function run() {
+    setRunning(true);
+    setOutput("");
+    setStatus(null);
+    try {
+      const result = await api<{ flow_id: string; returncode: number; output: string; status: string }>("/api/v1/flows/run", {
+        method: "POST",
+        body: JSON.stringify({ flow_id: flowId, base_url: baseUrl || null, headed, no_upload: true }),
+      });
+      setOutput(result.output);
+      setStatus(result.status);
+    } catch (reason) {
+      setOutput(reason instanceof Error ? reason.message : "Error");
+      setStatus("failed");
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  useEffect(() => {
+    outputRef.current?.scrollTo(0, outputRef.current.scrollHeight);
+  }, [output]);
+
+  return (
+    <div className="space-y-4">
+      <h1 className="font-display text-3xl font-semibold">Terminal</h1>
+      <PageIntro label={t.guides.label} how={t.guides.how} body="Ejecutá flujos Playwright desde la plataforma. El comando corre en el servidor y muestra la salida." points={["Selecciona un flujo", "Configura la URL base", "Opcionalmente abre el navegador visible", "Presiona Ejecutar"]} />
+      <Card className="space-y-3">
+        <Field label="Flujo" hint="ID del flujo (sin .yaml)">
+          <input className={controlClass} value={flowId} onChange={(e) => setFlowId(e.target.value)} placeholder="zentriks_demo_site" />
+        </Field>
+        <Field label="URL base" hint="Destino del flujo (opcional)">
+          <input className={controlClass} value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://..." />
+        </Field>
+        <label className="flex items-center gap-2 text-sm font-semibold">
+          <input type="checkbox" checked={headed} onChange={(e) => setHeaded(e.target.checked)} />
+          Abrir navegador visible (--headed)
+        </label>
+        <Button onClick={run} disabled={running || !flowId}>{running ? "Ejecutando..." : "Ejecutar"}</Button>
+      </Card>
+      {output ? (
+        <Card className="p-0 overflow-hidden">
+          <div className="flex items-center justify-between border-b border-line bg-ice px-3 py-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted">Salida</span>
+            {status ? <Badge status={status} /> : null}
+          </div>
+          <pre ref={outputRef} className="max-h-96 overflow-auto bg-navy p-4 text-xs leading-relaxed text-ice whitespace-pre-wrap">{output}</pre>
+        </Card>
+      ) : null}
+    </div>
+  );
+}
+
 
 export function SettingsPage() {
   const { t } = useI18n();

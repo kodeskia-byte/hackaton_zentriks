@@ -1,7 +1,7 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { DocsApiPage, DocsPage, DocsSdkPage, HomePage, NotFoundPage, PublicLayout, ToolDetailPage, ToolsPage } from "../landing/Public";
 import { Shell } from "../pages/Shell";
-import { AgentFormPage, AgentsPage, BlackBoxPage, ComparePage, DemoPage, GatePage, LaunchPage, OverviewPage, RunDetailPage, RunsPage, ScenariosPage, SettingsPage, TracePage } from "../pages/views";
+import { AgentFormPage, AgentsPage, BlackBoxPage, ComparePage, DemoPage, GatePage, LaunchPage, OverviewPage, RunDetailPage, RunsPage, ScenariosPage, SettingsPage, TerminalPage, TracePage } from "../pages/views";
 
 export function AppRouter() {
   return (
@@ -31,6 +31,7 @@ export function AppRouter() {
           <Route path="compare" element={<ComparePage />} />
           <Route path="demo" element={<DemoPage />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="terminal" element={<TerminalPage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

@@ -253,3 +253,64 @@ async def list_flow_runs(session: AsyncSession = Depends(get_db), limit: int = 2
         "items": [{**run_dict(row), "flow": (row.config or {}).get("flow"), "artifacts": (row.config or {}).get("artifacts", [])} for row in rows],
         "generated_at": datetime.now(timezone.utc).isoformat(),
     }
+
+
+class FlowRunRequest(BaseModel):
+    flow_id: str = Field(min_length=1, max_length=64)
+    base_url: str | None = None
+    headed: bool = False
+    no_upload: bool = True
+
+
+@router.post("/flows/run")
+async def run_flow(body: FlowRunRequest):
+    """Ejecuta un flujo Playwright desde la plataforma. Devuelve la salida del comando."""
+    import asyncio
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    ROOT = Path(__file__).resolve().parents[3]
+    flow_path = ROOT / "flows" / "definitions" / f"{body.flow_id}.yaml"
+    if not flow_path.is_file():
+        raise HTTPException(404, f"Flujo no encontrado: {body.flow_id}")
+
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(ROOT / "flows") + os.pathsep + env.get("PYTHONPATH", "")
+    env["PYTHONIOENCODING"] = "utf-8"
+    if body.base_url:
+        env["EXT_BASE_URL"] = body.base_url
+
+    cmd = [sys.executable, "-m", "zentriks_flows", "run", str(flow_path)]
+    if body.base_url:
+        cmd.extend(["--base-url", body.base_url])
+    if body.headed:
+        cmd.append("--headed")
+    if body.no_upload:
+        cmd.append("--no-upload")
+
+    try:
+        proc = await asyncio.to_thread(
+            subprocess.run,
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=150,
+            env=env,
+            cwd=ROOT,
+        )
+        output = proc.stdout or ""
+        if proc.stderr:
+            output += "\n" + proc.stderr
+        return {
+            "flow_id": body.flow_id,
+            "returncode": proc.returncode,
+            "output": output[-4000:],
+            "status": "passed" if proc.returncode == 0 else "failed",
+        }
+    except subprocess.TimeoutExpired:
+        return {"flow_id": body.flow_id, "returncode": -1, "output": "Timeout: el flujo superó 150 s", "status": "failed"}
+    except Exception as exc:
+        return {"flow_id": body.flow_id, "returncode": -1, "output": f"Error: {exc}", "status": "failed"}
+

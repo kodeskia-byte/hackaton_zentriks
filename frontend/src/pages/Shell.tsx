@@ -1,4 +1,4 @@
-import { Activity, Bell, Bot, ChevronDown, FlaskConical, GitCompare, Layers3, Menu, PanelLeftClose, PanelLeftOpen, Radar, Settings, ShieldCheck, SquareActivity, Waypoints, X, Zap } from "lucide-react";
+import { Activity, Bell, Bot, ChevronDown, FlaskConical, GitCompare, Layers3, Menu, PanelLeftClose, PanelLeftOpen, Radar, Settings, ShieldCheck, SquareActivity, Terminal, Waypoints, X, Zap } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { api, type Agent, type Health, type Page, type Run } from "../api/client";
@@ -6,7 +6,7 @@ import { Logo } from "../components/Logo";
 import { useI18n } from "../i18n/I18n";
 import { ApiKeyGate } from "../components/ApiKeyGate";
 
-type NavKey = "overview" | "agents" | "scenarios" | "stress" | "chaos" | "runs" | "blackbox" | "gate" | "compare" | "demo" | "settings";
+type NavKey = "overview" | "agents" | "scenarios" | "stress" | "chaos" | "runs" | "blackbox" | "gate" | "compare" | "demo" | "settings" | "terminal";
 type NavItem = { to: string; icon: typeof Bot; key: NavKey; end?: boolean };
 type Note = { id: string; title: string; body: string };
 
@@ -25,6 +25,7 @@ const advancedItems: NavItem[] = [
   { to: "/app/stress", icon: Zap, key: "stress" },
   { to: "/app/chaos", icon: Activity, key: "chaos" },
   { to: "/app/settings", icon: Settings, key: "settings" },
+  { to: "/app/terminal", icon: Terminal, key: "terminal" },
 ];
 
 const sectionLabel: Record<string, NavKey> = {
@@ -38,6 +39,7 @@ const sectionLabel: Record<string, NavKey> = {
   stress: "stress",
   chaos: "chaos",
   settings: "settings",
+  terminal: "terminal",
 };
 
 export function Shell() {
