@@ -389,10 +389,37 @@ class Verifier:
             self.flows()
         else:
             self.add("Flows", "dummy_shop_checkout como run", SKIP, "endpoint /api/v1/flows no existe en esta rama")
+        self.intranet()
         if self.api.exists("/api/v1/api-keys"):
             self.api_keys()
         else:
             self.add("API keys", "crear key y leer runs con ella", SKIP, "endpoint /api/v1/api-keys no existe en esta rama")
+
+    def intranet(self):
+        compose = ROOT / "deploy" / "intranet" / "docker-compose.intranet.yml"
+        if not compose.is_file():
+            self.add("Intranet", "compose intranet válido", SKIP, "no existe deploy/intranet en esta rama")
+            return
+
+        def config():
+            try:
+                proc = subprocess.run(["docker", "compose", "-f", str(compose), "config", "-q"], capture_output=True, text=True, timeout=60)
+            except FileNotFoundError:
+                return SKIP, "Docker no está instalado"
+            return (PASS if proc.returncode == 0 else FAIL), "docker compose config OK" if proc.returncode == 0 else proc.stderr.strip()[-150:]
+
+        self.guarded("Intranet", "compose intranet válido", config)
+        port = os.environ.get("ZENTRIKS_PORT", "8080")
+
+        def health():
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/v1/health", timeout=5) as response:
+                    data = json.loads(response.read().decode())
+                return (PASS if data.get("status") == "ok" else FAIL), f"intranet en :{port} → {data.get('status')}"
+            except (urllib.error.URLError, OSError, TimeoutError):
+                return SKIP, f"nada escuchando en :{port} (instala con deploy/intranet/install.sh)"
+
+        self.guarded("Intranet", f"GET /health por el puerto {port}", health)
 
     def flows(self):
         try:

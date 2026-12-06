@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     llm_provider: str = ""
     llm_model: str = ""
     llm_api_key: str = ""
+    llm_base_url: str = ""
+    # Origen público de la consola en la LAN (p. ej. http://192.168.1.50:8080); se suma a CORS_ORIGINS.
+    public_origin: str = ""
     llm_max_calls: int = 5
     llm_max_tokens: int = 2000
     version: str = "0.1.0"
@@ -77,7 +80,23 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> list[str]:
-        return [item.strip() for item in self.cors_origins.split(",") if item.strip()]
+        items = [item.strip().rstrip("/") for item in self.cors_origins.split(",") if item.strip()]
+        if self.public_origin.strip():
+            items.append(self.public_origin.strip().rstrip("/"))
+        return items
+
+    @property
+    def cors_origin_regex(self) -> str | None:
+        """Entradas con comodín (p. ej. http://*.local:8080) como una sola regex para CORS."""
+        patterns = [re.escape(item).replace(r"\*", r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*") for item in self.cors_origin_list if "*" in item]
+        return "^(?:" + "|".join(patterns) + ")$" if patterns else None
+
+    def origin_allowed(self, origin: str) -> bool:
+        origin = origin.rstrip("/")
+        if origin in self.cors_origin_list:
+            return True
+        regex = self.cors_origin_regex
+        return bool(regex and re.match(regex, origin))
 
     def _alert_missing_for(self, mode: str) -> list[str]:
         def blank(name: str) -> bool:
@@ -126,7 +145,11 @@ class Settings(BaseSettings):
 
     @property
     def llm_configured(self) -> bool:
-        return bool(self.llm_api_key.strip() and self.llm_provider.strip())
+        provider = self.llm_provider.strip().lower()
+        if provider == "openai_compatible":
+            # Endpoint local compatible con OpenAI (p. ej. Ollama): la clave es opcional.
+            return bool(self.llm_base_url.strip())
+        return bool(self.llm_api_key.strip() and provider)
 
 
 @lru_cache

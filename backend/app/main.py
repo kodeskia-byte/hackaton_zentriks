@@ -62,7 +62,8 @@ app = FastAPI(
 settings = get_settings()
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origin_list,
+    allow_origins=[item for item in settings.cors_origin_list if "*" not in item],
+    allow_origin_regex=settings.cors_origin_regex,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -78,7 +79,7 @@ app.include_router(integrations_router)
 async def guard_origin(request: Request, call_next):
     if request.method not in {"GET", "HEAD", "OPTIONS"} and request.url.path.startswith("/api"):
         origin = request.headers.get("origin")
-        if origin and origin not in get_settings().cors_origin_list:
+        if origin and not get_settings().origin_allowed(origin):
             return JSONResponse({"detail": "Origin no permitido"}, status_code=403)
         length = request.headers.get("content-length")
         # Los artefactos de flujos (capturas, trace.zip) tienen su propio tope de 10 MB en su endpoint.

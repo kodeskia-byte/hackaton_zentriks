@@ -14,3 +14,6 @@ frontend/dist/
 frontend/test-results/
 frontend/playwright-report/
 frontend/blob-report/
+dist-intranet/
+deploy/intranet/images/
+deploy/intranet/.env

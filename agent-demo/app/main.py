@@ -14,7 +14,9 @@ app = FastAPI(title="Zentriks agent-demo")
 
 @app.get("/health")
 async def health():
-    configured = bool(os.environ.get("LLM_API_KEY", "").strip() and os.environ.get("LLM_PROVIDER", "").strip())
+    provider = os.environ.get("LLM_PROVIDER", "").strip()
+    local = provider.lower() == "openai_compatible" and bool(os.environ.get("LLM_BASE_URL", "").strip())
+    configured = bool(provider and (local or os.environ.get("LLM_API_KEY", "").strip()))
     return {"status": "ok", "service": "agent-demo", "llm_configured": configured}
 
 

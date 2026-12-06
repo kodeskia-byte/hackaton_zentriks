@@ -1,0 +1,66 @@
+# Paquete de intranet: construye las imágenes, las exporta con docker save y publica el zip.
+# Se dispara con un tag v* o a mano. No toca los workflows de CI ni el deploy a OCI.
+name: release-intranet
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión del paquete (default: el tag o el SHA corto)"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ZENTRIKS_VERSION: ${{ github.event.inputs.version || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Normalizar versión
+        run: |
+          v="${ZENTRIKS_VERSION}"
+          case "$v" in ""|main|master) v="$(git rev-parse --short HEAD)";; esac
+          echo "ZENTRIKS_VERSION=${v//\//-}" >> "$GITHUB_ENV"
+
+      - name: Construir y exportar imágenes
+        run: deploy/intranet/export-images.sh
+
+      - name: Armar el zip
+        run: deploy/intranet/make-bundle.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zentriks-intranet-${{ env.ZENTRIKS_VERSION }}
+          path: |
+            dist-intranet/*.zip
+            dist-intranet/*.zip.sha256
+            deploy/intranet/images/SHA256SUMS
+          retention-days: 14
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: bundle
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/**/*.zip
+            release/**/*.zip.sha256
+            release/**/SHA256SUMS

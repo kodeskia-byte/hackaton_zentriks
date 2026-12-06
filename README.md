@@ -17,6 +17,12 @@ make dev
 
 `make dev` crea `.env` desde `.env.example` si no existe (con un `INGEST_SECRET` aleatorio), levanta tools-demo (8082), agent-demo (8081) y el API (8000) en segundo plano y el frontend en primer plano. Ctrl+C detiene todo; los logs quedan en `data/*.log`. Abre http://127.0.0.1:5173/app/demo y comprueba http://127.0.0.1:8000/api/v1/health.
 
+## Verificación y extensiones
+
+- `make verify` recorre Stress, Chaos, inyección controlada, BlackBox, Gate (API y CLI), alertas mock, export, flujos y API keys, y deja la tabla en `docs/verification.md`.
+- Flujos web con Playwright: [docs/flows.md](docs/flows.md). API para integraciones (API keys, webhooks, CSV): [docs/api.md](docs/api.md).
+- Instalación en intranet sin internet: [deploy/intranet/README-INTRANET.md](deploy/intranet/README-INTRANET.md).
+
 ## Requisitos
 
 - Python 3.12

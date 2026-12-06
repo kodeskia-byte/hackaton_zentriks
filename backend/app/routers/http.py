@@ -785,8 +785,7 @@ async def ingest_spans(
 @router.websocket("/ws/runs/{run_id}")
 async def run_events(websocket: WebSocket, run_id: str):
     origin = websocket.headers.get("origin")
-    allowed = get_settings().cors_origin_list
-    if origin and origin not in allowed:
+    if origin and not get_settings().origin_allowed(origin):
         await websocket.close(code=1008)
         return
     await websocket.accept()

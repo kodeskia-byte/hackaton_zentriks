@@ -1,0 +1,94 @@
+# Zentriks para intranet / sin internet. Imágenes locales (docker load), sin Caddy ni dominio.
+# Solo el frontend se publica en la LAN; nginx proxea /api al backend dentro de la red de compose.
+#   docker compose -f docker-compose.intranet.yml up -d      (o ./install.sh)
+name: zentriks-intranet
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-env: &default-env
+  env_file:
+    - path: .env
+      required: false
+
+services:
+  tools-demo:
+    image: zentriks/tools-demo:${ZENTRIKS_VERSION:-latest}
+    restart: unless-stopped
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8082/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  agent-demo:
+    image: zentriks/agent-demo:${ZENTRIKS_VERSION:-latest}
+    restart: unless-stopped
+    logging: *default-logging
+    <<: *default-env
+    environment:
+      DEMO_TOOLS_URL: http://tools-demo:8082
+      INGEST_URL: http://backend:8000/api/v1/ingest/spans
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # para un LLM local en el host (Ollama)
+    depends_on:
+      tools-demo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    image: zentriks/backend:${ZENTRIKS_VERSION:-latest}
+    restart: unless-stopped
+    logging: *default-logging
+    <<: *default-env
+    environment:
+      APP_ENV: intranet
+      DATABASE_URL: sqlite+aiosqlite:////data/zentriks.db
+      DEMO_AGENT_URL: http://agent-demo:8081/invoke
+      DEMO_TOOLS_URL: http://tools-demo:8082
+      CHAOS_PROXY_UPSTREAM: ${CHAOS_PROXY_UPSTREAM:-http://tools-demo:8082}
+      ALLOWED_TARGETS: ${ALLOWED_TARGETS:-agent-demo:8081,tools-demo:8082}
+      ALERT_MODE: ${ALERT_MODE:-mock}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - zentriks-data:/data
+    # Sin "ports": el backend no se expone fuera de la red de compose.
+    depends_on:
+      agent-demo:
+        condition: service_healthy
+      tools-demo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  frontend:
+    image: zentriks/frontend:${ZENTRIKS_VERSION:-latest}
+    restart: unless-stopped
+    logging: *default-logging
+    ports:
+      - "0.0.0.0:${ZENTRIKS_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:80/"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  zentriks-data:

@@ -62,3 +62,18 @@ async def test_llm_without_key_is_explicit(monkeypatch):
     monkeypatch.delenv("LLM_PROVIDER", raising=False)
     with pytest.raises(LLMNotConfigured):
         await run_llm({"trace_id": "t", "input": {"message": "hola"}}, FakeTools(set()))
+
+
+def test_openai_compatible_needs_no_key(monkeypatch):
+    import asyncio
+
+    import app.providers as providers
+
+    monkeypatch.setenv("LLM_PROVIDER", "openai_compatible")
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_BASE_URL", raising=False)
+    try:
+        asyncio.run(providers.run_llm({"input": {"message": "hola"}}, None))
+        raise AssertionError("debió negarse sin LLM_BASE_URL")
+    except providers.LLMNotConfigured:
+        pass

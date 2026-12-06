@@ -12,10 +12,12 @@ class LLMNotConfigured(RuntimeError):
 async def run_llm(payload: dict, tools) -> dict:
     api_key = os.environ.get("LLM_API_KEY", "").strip()
     provider = os.environ.get("LLM_PROVIDER", "").strip()
-    if not api_key or not provider:
+    base_env = os.environ.get("LLM_BASE_URL", "").strip()
+    local = provider.lower() == "openai_compatible" and bool(base_env)  # p. ej. Ollama: clave opcional
+    if not provider or (not api_key and not local):
         raise LLMNotConfigured("LLM no configurado")
     model = os.environ.get("LLM_MODEL", "gpt-4o-mini")
-    base = os.environ.get("LLM_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+    base = (base_env or "https://api.openai.com/v1").rstrip("/")
     max_calls = int(os.environ.get("LLM_MAX_CALLS", "3"))
     calls = 0
     messages = [
@@ -35,7 +37,7 @@ async def run_llm(payload: dict, tools) -> dict:
             calls += 1
             response = await client.post(
                 f"{base}/chat/completions",
-                headers={"Authorization": f"Bearer {api_key}"},
+                headers={"Authorization": f"Bearer {api_key}"} if api_key else {},
                 json={"model": model, "messages": messages, "tools": tools_spec, "temperature": 0},
             )
             response.raise_for_status()
