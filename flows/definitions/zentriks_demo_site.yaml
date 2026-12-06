@@ -1,5 +1,5 @@
 id: zentriks_demo_site
-name: Flujo de prueba en el sitio demo de Zentriks
+name: Flujo completo en el sitio demo de Zentriks — catálogo, carrito, checkout
 target: ${EXT_BASE_URL}
 own_test_target: true
 read_only: true
@@ -8,6 +8,15 @@ steps:
   - goto: /
   - expect_visible: "[data-testid=product-list]"
   - expect_text: {selector: "h1", contains: "Tienda demo"}
+  - expect_visible: "[data-testid=product-card-SKU-200]"
   - click: {selector: "[data-testid=add-to-cart-SKU-200]", safe: true}
   - wait: {value: 2}
   - screenshot: catalogo
+  - goto: /carrito
+  - expect_visible: "[data-testid=cart-item-SKU-200]"
+  - expect_text: {selector: "[data-testid=cart-total]", attribute: data-total, contains: ""}
+  - screenshot: carrito
+  - click: {selector: "[data-testid=go-to-checkout]", safe: true}
+  - expect_url: {contains: /checkout}
+  - expect_visible: "[data-testid=checkout-button]"
+  - screenshot: checkout
