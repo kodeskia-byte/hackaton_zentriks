@@ -1,7 +1,7 @@
 # Arranque local en Windows (equivalente a `make dev`).
 #   .\scripts\dev.ps1              servicios + frontend (Ctrl+C detiene todo)
 #   .\scripts\dev.ps1 -NoFrontend  solo tools-demo, agent-demo y API en segundo plano
-#   .\scripts\dev.ps1 -Stop        detiene lo que quedó corriendo en 8000/8081/8082
+#   .\scripts\dev.ps1 -Stop        detiene lo que quedó corriendo en 8000/8081/8082 y 5173
 param([switch]$NoFrontend, [switch]$Stop)
 
 $ErrorActionPreference = "Stop"
@@ -15,14 +15,24 @@ function Stop-Port([int]$port) {
         ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }
 }
 
-foreach ($port in 8082, 8081, 8000) { Stop-Port $port }
+# El frontend también: un Vite viejo en 5173 haría que el nuevo se mude de puerto y la API rechace sus POST.
+$ports = @(8082, 8081, 8000)
+if ($Stop -or -not $NoFrontend) { $ports += 5173 }
+foreach ($port in $ports) { Stop-Port $port }
+if ($Stop -or -not $NoFrontend) {
+    # Vites de este proyecto que se mudaron a 5174, 5175... porque el 5173 estaba ocupado.
+    $frontendDir = Join-Path $root "frontend"
+    Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -and $_.CommandLine.Contains($frontendDir) -and $_.CommandLine -match "vite" } |
+        ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+}
 # Si un puerto sigue tomado, el health check lo respondería el proceso viejo y parecería que arrancó bien.
 Start-Sleep -Milliseconds 500
-foreach ($port in 8082, 8081, 8000) {
+foreach ($port in $ports) {
     $busy = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($busy) { throw "El puerto $port sigue ocupado por el proceso $($busy.OwningProcess). Cerralo (Stop-Process -Id $($busy.OwningProcess) -Force) y volvé a correr el script." }
 }
-Write-Host "Puertos 8000/8081/8082 libres."
+Write-Host "Puertos $($ports -join "/") libres."
 if ($Stop) { Write-Host "Servicios detenidos."; return }
 
 if (-not (Test-Path ".env")) {

@@ -169,7 +169,7 @@ export function Shell() {
             <select
               id="agent-switch"
               aria-label={t.app.agentSelect}
-              className="hidden max-w-[180px] rounded-full border border-line bg-white px-2 py-1 text-ink sm:block"
+              className="hidden max-w-[180px] rounded-full border border-line bg-white px-2 py-1 text-ink lg:block"
               value={agents.some((agent) => agent.id === agentId) ? agentId : ""}
               onChange={(event) => navigate(event.target.value ? `/app/agents/${event.target.value}` : "/app/agents")}
             >
@@ -206,7 +206,7 @@ export function Shell() {
                 </div>
               ) : null}
             </div>
-            <span className="rounded-full bg-accent/10 px-2 py-1 text-accent">{t.app.local}</span>
+            <span className="hidden rounded-full bg-accent/10 px-2 py-1 text-accent lg:inline">{t.app.local}</span>
             <span className={health?.status === "ok" ? "text-emerald-700" : "text-warn"}>{health?.status === "ok" ? t.app.connected : t.app.degraded}</span>
             <button className="rounded-full border border-line px-2 py-1 uppercase" onClick={() => setLang(lang === "es" ? "en" : "es")}>
               {lang}

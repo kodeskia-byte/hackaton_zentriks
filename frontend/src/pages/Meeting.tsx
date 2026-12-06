@@ -1,4 +1,5 @@
 import {
+  MoreHorizontal,
   BarChart3,
   Captions,
   FileDown,
@@ -20,6 +21,7 @@ import {
   Users,
   Video,
   VideoOff,
+  X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -145,7 +147,8 @@ export function MeetingPage() {
   const [hand, setHand] = useState(false);
   const [reactions, setReactions] = useState<Reaction[]>([]);
   const [reactOpen, setReactOpen] = useState(false);
-  const [panel, setPanel] = useState<"chat" | "analysis" | null>("chat");
+  const [panel, setPanel] = useState<"chat" | "analysis" | null>(() => (window.matchMedia("(min-width: 1024px)").matches ? "chat" : null));
+  const [moreOpen, setMoreOpen] = useState(false);
   const [transcript, setTranscript] = useState<Line[]>([]);
   const [followups, setFollowups] = useState<string[]>(STARTERS);
   const [draft, setDraft] = useState("");
@@ -617,7 +620,7 @@ export function MeetingPage() {
   return (
     <div
       ref={roomRef}
-      className={`flex flex-col bg-[#080C1C] text-slate-100 ${fullscreen ? "h-screen" : "-mx-4 -my-6 min-h-[calc(100vh-4rem)] sm:mx-0 sm:my-0 sm:min-h-[calc(100vh-7rem)] sm:rounded-2xl sm:shadow-card"}`}
+      className={`flex flex-col bg-[#080C1C] text-slate-100 ${fullscreen ? "h-[100dvh]" : "-mx-4 -my-6 min-h-[calc(100dvh-4rem)] sm:mx-0 sm:my-0 sm:rounded-2xl sm:shadow-card lg:h-[calc(100dvh-7rem)] lg:min-h-[34rem]"}`}
     >
       <style>{`@keyframes zr-float{0%{transform:translateY(0) scale(.8);opacity:0}15%{opacity:1}100%{transform:translateY(-160px) scale(1.25);opacity:0}}`}</style>
       {voiceNotice ? (
@@ -629,19 +632,22 @@ export function MeetingPage() {
           <button type="button" onClick={() => setVoiceNotice(null)} className="shrink-0 rounded px-1.5 hover:bg-white/10" aria-label="Cerrar aviso">×</button>
         </div>
       ) : null}
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-4 py-2.5">
-        <div className="flex items-center gap-3">
-          <span className="flex items-center gap-1.5 rounded-md bg-rose-600/90 px-2 py-0.5 text-[11px] font-bold tracking-wide">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" /> TRANSCRIBIENDO
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-3 py-2 sm:gap-3 sm:px-4 sm:py-2.5">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <span className="flex shrink-0 items-center gap-1.5 rounded-md bg-rose-600/90 px-2 py-0.5 text-[11px] font-bold tracking-wide">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+            <span className="hidden sm:inline">TRANSCRIBIENDO</span>
+            <span className="sm:hidden">REC</span>
           </span>
-          <div>
-            <h1 className="font-display text-base font-semibold leading-tight">Sala de agentes Z</h1>
-            <p className="text-[11px] text-slate-400">
-              {clock(elapsed)} · {briefing ? `${briefing.summary.runs_total} ejecuciones analizadas` : "cargando análisis…"} · voz {provider === "elevenlabs" ? "ElevenLabs" : "del navegador"}
+          <div className="min-w-0">
+            <h1 className="truncate font-display text-sm font-semibold leading-tight sm:text-base">Sala de agentes Z</h1>
+            <p className="truncate text-[11px] text-slate-400">
+              {clock(elapsed)} · {briefing ? `${briefing.summary.runs_total} ejecuciones` : "cargando análisis…"}
+              <span className="hidden sm:inline"> · voz {provider === "elevenlabs" ? "ElevenLabs" : "del navegador"}</span>
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2 text-xs">
+        <div className="flex items-center gap-1.5 text-xs sm:gap-2">
           <select value={limit} onChange={(e) => setLimit(Number(e.target.value))} aria-label="Ejecuciones a analizar" className="rounded-lg border border-white/15 bg-white/5 px-2 py-1 text-slate-100">
             <option value={10}>últimas 10</option>
             <option value={30}>últimas 30</option>
@@ -661,7 +667,7 @@ export function MeetingPage() {
           <button type="button" onClick={() => void toggleFullscreen()} title={fullscreen ? "Salir de pantalla completa" : "Pantalla completa"} className="rounded-lg border border-white/15 px-2 py-1 hover:bg-white/10">
             {fullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
           </button>
-          <span className="flex items-center gap-1 rounded-full bg-white/10 px-2 py-1 text-slate-300">
+          <span className="hidden items-center gap-1 rounded-full bg-white/10 px-2 py-1 text-slate-300 sm:flex">
             <Users size={14} /> {agents.length + 1}
           </span>
         </div>
@@ -670,24 +676,29 @@ export function MeetingPage() {
       {error ? <p className="m-4 rounded-lg bg-rose-500/15 px-3 py-2 text-sm text-rose-200">{error}</p> : null}
 
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <section className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-3 p-3">
+        <section className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-2 p-2 sm:gap-3 sm:p-3 lg:overflow-y-auto">
           {layout === "speaker" && focusAgent ? (
-            <div className="flex min-h-0 flex-1 flex-col gap-3 xl:flex-row">
-              <div className="grid min-h-[18rem] flex-1 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+            <div className="flex min-h-0 flex-1 flex-col gap-2 sm:gap-3 xl:flex-row">
+              <div className="grid min-h-0 flex-1 gap-2 sm:gap-3 md:min-h-[18rem] md:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
                 <AgentTile agent={focusAgent} speaking={speaking === focusAgent.id} level={level} large />
-                {sharing ? <SharedScreen agent={screenAgent} overview={screen === "overview" ? overview : null} /> : null}
+                {sharing ? (
+                  <div className="flex min-h-[17rem] min-w-0 md:min-h-0">
+                    <SharedScreen agent={screenAgent} overview={screen === "overview" ? overview : null} />
+                  </div>
+                ) : null}
               </div>
-              <div className="grid shrink-0 grid-cols-3 gap-2 sm:grid-cols-6 xl:w-44 xl:grid-cols-1 xl:overflow-y-auto">
+              {/* Tira de participantes: scroll horizontal en celular, 6 columnas en tablet, columna en escritorio ancho. */}
+              <div className="-mx-2 flex shrink-0 snap-x gap-2 overflow-x-auto px-2 pb-1 sm:mx-0 sm:grid sm:grid-cols-6 sm:overflow-visible sm:px-0 sm:pb-0 xl:w-44 xl:grid-cols-1 xl:overflow-y-auto">
                 {agents.filter((agent) => agent.id !== focusAgent.id).map((agent) => (
-                  <button key={agent.id} type="button" onClick={() => { setFocus(agent.id); if (sharing) setScreen(agent.id); }} className="text-left" title={`Ver a ${agent.name}`}>
+                  <button key={agent.id} type="button" onClick={() => { setFocus(agent.id); if (sharing) setScreen(agent.id); }} className="w-28 shrink-0 snap-start text-left sm:w-auto" title={`Ver a ${agent.name}`}>
                     <AgentTile agent={agent} speaking={speaking === agent.id} level={level} />
                   </button>
                 ))}
-                {userTile}
+                <div className="w-28 shrink-0 snap-start sm:w-auto">{userTile}</div>
               </div>
             </div>
           ) : (
-            <div className="grid flex-1 grid-cols-2 gap-3 md:grid-cols-3">
+            <div className="grid flex-1 auto-rows-min grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3">
               {agents.map((agent) => (
                 <AgentTile key={agent.id} agent={agent} speaking={speaking === agent.id} level={level} />
               ))}
@@ -696,7 +707,7 @@ export function MeetingPage() {
           )}
 
           {captionsOn && (caption || asking) ? (
-            <div className="pointer-events-none absolute inset-x-6 bottom-6 mx-auto max-w-3xl rounded-xl bg-black/80 px-4 py-3 text-center text-sm leading-relaxed shadow-lg backdrop-blur">
+            <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 mx-auto max-w-3xl rounded-xl bg-black/80 px-3 py-2 text-center text-xs leading-relaxed shadow-lg backdrop-blur sm:inset-x-6 sm:bottom-6 sm:px-4 sm:py-3 sm:text-sm">
               {asking ? (
                 <span className="inline-flex items-center gap-2 text-slate-300"><Loader2 size={14} className="animate-spin" /> Los agentes están revisando las ejecuciones…</span>
               ) : (
@@ -709,14 +720,19 @@ export function MeetingPage() {
           ) : null}
         </section>
 
+        {panel ? <div className="fixed inset-0 z-30 bg-black/55 lg:hidden" onClick={() => setPanel(null)} aria-hidden /> : null}
         {panel ? (
-          <aside className="flex max-h-[28rem] w-full flex-col border-t border-white/10 bg-[#0D1328] lg:max-h-none lg:w-96 lg:border-l lg:border-t-0">
-            <div className="flex border-b border-white/10 text-sm">
+          <aside className="fixed inset-x-0 bottom-0 z-40 flex h-[75dvh] flex-col rounded-t-2xl border-t border-white/10 bg-[#0D1328] shadow-2xl lg:static lg:z-auto lg:h-auto lg:min-h-0 lg:w-96 lg:rounded-none lg:border-l lg:border-t-0 lg:shadow-none">
+            <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-white/20 lg:hidden" aria-hidden />
+            <div className="flex items-center border-b border-white/10 text-sm">
               <button type="button" onClick={() => setPanel("chat")} className={`flex-1 px-3 py-2 font-semibold ${panel === "chat" ? "border-b-2 border-accent-2 text-white" : "text-slate-400"}`}>
                 Conversación
               </button>
               <button type="button" onClick={() => setPanel("analysis")} className={`flex-1 px-3 py-2 font-semibold ${panel === "analysis" ? "border-b-2 border-accent-2 text-white" : "text-slate-400"}`}>
                 Análisis
+              </button>
+              <button type="button" onClick={() => setPanel(null)} aria-label="Cerrar panel" className="mx-1 rounded-lg p-2 text-slate-400 hover:bg-white/10 lg:hidden">
+                <X size={16} />
               </button>
             </div>
             {panel === "chat" ? (
@@ -784,7 +800,9 @@ export function MeetingPage() {
         ) : null}
       </div>
 
-      <footer className="relative flex flex-wrap items-center justify-center gap-2 border-t border-white/10 px-3 py-3">
+      {/* Fija abajo mientras se hace scroll (en celular la sala es más alta que la pantalla), como en Meet. */}
+      <footer className="sticky bottom-0 z-20 flex flex-wrap items-center justify-center gap-1.5 border-t border-white/10 bg-[#080C1C]/95 px-2 py-2.5 backdrop-blur sm:gap-2 sm:rounded-b-2xl sm:px-3 sm:py-3 lg:static">
+
         <RoundButton label={micOn ? "Silenciar micrófono (Ctrl+D)" : "Activar micrófono (Ctrl+D)"} active={micOn} danger={!micOn} onClick={toggleMic}>
           {micOn ? <Mic size={18} /> : <MicOff size={18} />}
         </RoundButton>
@@ -792,18 +810,18 @@ export function MeetingPage() {
           {camOn ? <Video size={18} /> : <VideoOff size={18} />}
         </RoundButton>
         {presenting || speaking ? (
-          <button type="button" onClick={stopSpeaking} className="flex h-11 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-semibold hover:bg-white/20">
-            <Square size={16} /> Detener
+          <button type="button" onClick={stopSpeaking} aria-label="Detener" className="flex h-10 items-center gap-2 rounded-full bg-white/10 px-3 text-sm font-semibold hover:bg-white/20 sm:h-11 sm:px-4">
+            <Square size={16} /> <span className="hidden sm:inline">Detener</span>
           </button>
         ) : (
-          <button type="button" onClick={() => void present()} disabled={!briefing} className="flex h-11 items-center gap-2 rounded-full bg-accent px-4 text-sm font-semibold hover:bg-accent-2 disabled:opacity-40">
-            <Play size={16} /> Presentar análisis
+          <button type="button" onClick={() => void present()} disabled={!briefing} aria-label="Presentar análisis" className="flex h-10 items-center gap-2 rounded-full bg-accent px-3 text-sm font-semibold hover:bg-accent-2 disabled:opacity-40 sm:h-11 sm:px-4">
+            <Play size={16} /> <span className="hidden min-[400px]:inline">Presentar</span><span className="hidden sm:inline"> análisis</span>
           </button>
         )}
         <RoundButton label={hand ? "Bajar la mano (Ctrl+Alt+H)" : "Levantar la mano (Ctrl+Alt+H)"} active={hand} onClick={toggleHand}>
           <Hand size={18} className={hand ? "text-amber-300" : ""} />
         </RoundButton>
-        <div className="relative">
+        <div className="relative hidden sm:block">
           <RoundButton label="Reacciones" active={reactOpen} onClick={() => setReactOpen((v) => !v)}>
             <SmilePlus size={18} />
           </RoundButton>
@@ -817,19 +835,45 @@ export function MeetingPage() {
             </div>
           ) : null}
         </div>
-        <RoundButton label={captionsOn ? "Ocultar subtítulos" : "Mostrar subtítulos"} active={captionsOn} onClick={() => setCaptionsOn((v) => !v)}>
+        <RoundButton className="hidden sm:flex" label={captionsOn ? "Ocultar subtítulos" : "Mostrar subtítulos"} active={captionsOn} onClick={() => setCaptionsOn((v) => !v)}>
           <Captions size={18} />
         </RoundButton>
         <RoundButton label="Conversación" active={panel === "chat"} onClick={() => setPanel((p) => (p === "chat" ? null : "chat"))}>
           <MessageSquare size={18} />
         </RoundButton>
-        <RoundButton label="Análisis" active={panel === "analysis"} onClick={() => setPanel((p) => (p === "analysis" ? null : "analysis"))}>
+        <RoundButton className="hidden sm:flex" label="Análisis" active={panel === "analysis"} onClick={() => setPanel((p) => (p === "analysis" ? null : "analysis"))}>
           <BarChart3 size={18} />
         </RoundButton>
-        <button type="button" onClick={() => void exportPdf()} disabled={!briefing || exporting} className="flex h-11 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-semibold hover:bg-white/20 disabled:opacity-40">
+        <button type="button" onClick={() => void exportPdf()} disabled={!briefing || exporting} className="hidden h-11 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-semibold hover:bg-white/20 disabled:opacity-40 sm:flex">
           {exporting ? <Loader2 size={16} className="animate-spin" /> : <FileDown size={16} />} Informe PDF
         </button>
-        <button type="button" onClick={leave} aria-label="Salir de la sala" title="Salir de la sala" className="flex h-11 w-14 items-center justify-center rounded-full bg-rose-600 hover:bg-rose-500">
+        {/* En celular: subtítulos, análisis, reacciones e informe van a "Más". */}
+        <div className="relative sm:hidden">
+          <RoundButton label="Más opciones" active={moreOpen} onClick={() => setMoreOpen((v) => !v)}>
+            <MoreHorizontal size={18} />
+          </RoundButton>
+          {moreOpen ? (
+            <div className="absolute bottom-12 right-0 z-30 w-56 rounded-xl bg-[#1A2240] p-1.5 text-sm shadow-lg ring-1 ring-white/10">
+              <div className="mb-1 flex justify-between border-b border-white/10 px-1 pb-1.5">
+                {REACTIONS.map((emoji) => (
+                  <button key={emoji} type="button" onClick={() => { react(emoji); setMoreOpen(false); }} className="flex h-8 w-8 items-center justify-center rounded-full text-lg hover:bg-white/10" aria-label={`Reaccionar ${emoji}`}>
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+              <MenuItem onClick={() => { setCaptionsOn((v) => !v); setMoreOpen(false); }}>
+                <Captions size={16} /> {captionsOn ? "Ocultar subtítulos" : "Mostrar subtítulos"}
+              </MenuItem>
+              <MenuItem onClick={() => { setPanel("analysis"); setMoreOpen(false); }}>
+                <BarChart3 size={16} /> Análisis
+              </MenuItem>
+              <MenuItem disabled={!briefing || exporting} onClick={() => { void exportPdf(); setMoreOpen(false); }}>
+                {exporting ? <Loader2 size={16} className="animate-spin" /> : <FileDown size={16} />} Informe PDF
+              </MenuItem>
+            </div>
+          ) : null}
+        </div>
+        <button type="button" onClick={leave} aria-label="Salir de la sala" title="Salir de la sala" className="flex h-10 w-12 items-center justify-center rounded-full bg-rose-600 hover:bg-rose-500 sm:h-11 sm:w-14">
           <PhoneOff size={18} />
         </button>
       </footer>
@@ -847,7 +891,7 @@ function AgentTile({ agent, speaking, level, large }: { agent: MeetingAgent; spe
   const glow = speaking ? 0.35 + level * 0.65 : 0;
   return (
     <div
-      className={`relative overflow-hidden rounded-xl bg-[#080C1C] ring-1 ring-white/10 transition-shadow duration-150 ${large ? "h-full min-h-[14rem]" : "aspect-video"}`}
+      className={`relative overflow-hidden rounded-xl bg-[#080C1C] ring-1 ring-white/10 transition-shadow duration-150 ${large ? "aspect-video md:aspect-auto md:h-full md:min-h-[14rem]" : "aspect-video"}`}
       style={speaking ? { boxShadow: `0 0 0 ${2 + level * 2}px ${agent.color}, 0 0 ${12 + glow * 30}px ${agent.color}${Math.round(glow * 200).toString(16).padStart(2, "0")}` } : undefined}
     >
       <img
@@ -901,7 +945,7 @@ function SoundBars({ color, level }: { color: string; level: number }) {
   );
 }
 
-function RoundButton({ label, active, danger, onClick, children }: { label: string; active?: boolean; danger?: boolean; onClick: () => void; children: React.ReactNode }) {
+function RoundButton({ label, active, danger, onClick, children, className = "flex" }: { label: string; active?: boolean; danger?: boolean; onClick: () => void; children: React.ReactNode; className?: string }) {
   return (
     <button
       type="button"
@@ -909,7 +953,7 @@ function RoundButton({ label, active, danger, onClick, children }: { label: stri
       aria-label={label}
       title={label}
       aria-pressed={active}
-      className={`flex h-11 w-11 items-center justify-center rounded-full transition-colors ${danger ? "bg-rose-600/90 hover:bg-rose-500" : active ? "bg-accent-2 hover:bg-accent" : "bg-white/10 hover:bg-white/20"}`}
+      className={`${className} h-10 w-10 items-center justify-center rounded-full transition-colors sm:h-11 sm:w-11 ${danger ? "bg-rose-600/90 hover:bg-rose-500" : active ? "bg-accent-2 hover:bg-accent" : "bg-white/10 hover:bg-white/20"}`}
     >
       {children}
     </button>
@@ -972,8 +1016,19 @@ function meetingError(reason: unknown, fallback: string): string {
   if (/failed to fetch|networkerror|load failed/i.test(message)) {
     return "No hay conexión con el backend (puerto 8000). Levantá los servicios con .\\scripts\\dev.ps1 y volvé a intentar.";
   }
+  if (/origin no permitido/i.test(message)) {
+    return `La API no acepta esta dirección (${window.location.origin}). Abrí la consola en http://127.0.0.1:5173 o agregá este origen a CORS_ORIGINS en .env.`;
+  }
   if (/not found|404/i.test(message)) {
     return "El backend que está corriendo no tiene la sala de agentes (es una versión anterior). Reinicialo con .\\scripts\\dev.ps1.";
   }
   return message || fallback;
+}
+
+function MenuItem({ onClick, disabled, children }: { onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-slate-200 hover:bg-white/10 disabled:opacity-40">
+      {children}
+    </button>
+  );
 }
