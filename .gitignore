@@ -11,3 +11,6 @@ __pycache__/
 *.log
 .DS_Store
 frontend/dist/
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { alertsApi, api, type Agent, type AlertEvent, type AlertStatus, type Health, type Meta, type Page, type Run, type Sample, type Scenario, type Span } from "../api/client";
-import { Badge, Button, Card, Empty, ErrorNote, Field, Loading, Metric, controlClass } from "../components/ui";
+import { Badge, Button, Card, Empty, ErrorNote, Field, Loading, Metric, PageIntro, controlClass } from "../components/ui";
 import { useI18n } from "../i18n/I18n";
 import { ms, num, pct, when } from "../lib/format";
 
@@ -34,6 +34,19 @@ function useLoad<T>(path: string | null, refresh = 0) {
   return { data, error, loading, setData };
 }
 
+const overviewMap = [
+  { to: "/app/demo", key: "demo" },
+  { to: "/app/runs", key: "runs" },
+  { to: "/app/blackbox", key: "blackbox" },
+  { to: "/app/gate", key: "gate" },
+  { to: "/app/compare", key: "compare" },
+  { to: "/app/agents", key: "agents" },
+  { to: "/app/scenarios", key: "scenarios" },
+  { to: "/app/stress", key: "stress" },
+  { to: "/app/chaos", key: "chaos" },
+  { to: "/app/settings", key: "settings" },
+] as const;
+
 export function OverviewPage() {
   const { t } = useI18n();
   const stats = useLoad<{
@@ -44,23 +57,43 @@ export function OverviewPage() {
     last_cost_usd: number | null;
     recent: Run[];
   }>("/api/v1/stats");
-  if (stats.loading) return <Loading label={t.common.loading} />;
-  if (stats.error || !stats.data) return <ErrorNote message={stats.error || t.common.error} />;
+  const m = t.guides.metrics;
   return (
     <div className="space-y-6">
       <h1 className="font-display text-3xl font-semibold">{t.app.overview}</h1>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Metric label={t.app.agents} value={String(stats.data.agents)} />
-        <Metric label={t.app.runs} value={String(stats.data.runs)} />
-        <Metric label="Success" value={pct(stats.data.last_functional_success)} />
-        <Metric label="P95" value={ms(stats.data.last_p95_ms)} />
-      </div>
-      <p className="text-sm text-muted">Costo: {stats.data.last_cost_usd === null ? t.common.na : num(stats.data.last_cost_usd, 4)}</p>
-      {stats.data.recent.length === 0 ? (
-        <Empty title={t.common.empty} action={<Link to="/app/demo"><Button>Demo Lab</Button></Link>} />
-      ) : (
-        <RunTable runs={stats.data.recent} />
-      )}
+      <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.overview.body} points={t.guides.overview.points} />
+      <Card>
+        <h2 className="font-display text-xl font-semibold">{t.guides.mapTitle}</h2>
+        <p className="mt-1 text-sm text-muted">{t.guides.mapBody}</p>
+        <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+          {overviewMap.map((item) => (
+            <li key={item.to}>
+              <Link to={item.to} className="block rounded-xl border border-line px-3 py-2.5 hover:border-accent/40 hover:bg-ice">
+                <span className="font-semibold text-accent">{t.app[item.key]}</span>
+                <span className="mt-0.5 block text-sm text-muted">{t.guides.map[item.key]}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Card>
+      {stats.loading ? <Loading label={t.common.loading} /> : null}
+      {!stats.loading && (stats.error || !stats.data) ? <ErrorNote message={stats.error || t.common.error} /> : null}
+      {stats.data ? (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <Metric label={m.agents} value={String(stats.data.agents)} hint={m.agentsHint} />
+            <Metric label={m.runs} value={String(stats.data.runs)} hint={m.runsHint} />
+            <Metric label={m.success} value={pct(stats.data.last_functional_success)} hint={m.successHint} />
+            <Metric label={m.p95} value={ms(stats.data.last_p95_ms)} hint={m.p95Hint} />
+            <Metric label={m.cost} value={stats.data.last_cost_usd === null ? t.common.na : num(stats.data.last_cost_usd, 4)} hint={m.costHint} />
+          </div>
+          {stats.data.recent.length === 0 ? (
+            <Empty title={t.common.empty} action={<Link to="/app/demo"><Button>Demo Lab</Button></Link>} />
+          ) : (
+            <RunTable runs={stats.data.recent} caption={t.guides.runsColumns} />
+          )}
+        </>
+      ) : null}
     </div>
   );
 }
@@ -68,15 +101,17 @@ export function OverviewPage() {
 export function AgentsPage() {
   const { t } = useI18n();
   const list = useLoad<Page<Agent>>("/api/v1/agents");
-  if (list.loading) return <Loading label={t.common.loading} />;
-  if (list.error || !list.data) return <ErrorNote message={list.error || t.common.error} />;
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="font-display text-3xl font-semibold">{t.app.agents}</h1>
         <Link to="/app/agents/new"><Button>Nuevo</Button></Link>
       </div>
-      {list.data.items.length === 0 ? <Empty title={t.common.empty} /> : list.data.items.map((agent) => (
+      <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.agents.body} points={t.guides.agents.points} />
+      {list.loading ? <Loading label={t.common.loading} /> : null}
+      {!list.loading && (list.error || !list.data) ? <ErrorNote message={list.error || t.common.error} /> : null}
+      {list.data && list.data.items.length === 0 ? <Empty title={t.common.empty} /> : null}
+      {list.data?.items.map((agent) => (
         <Link key={agent.id} to={`/app/agents/${agent.id}`} className="block">
           <Card>
             <div className="flex items-center justify-between gap-3">
@@ -170,34 +205,36 @@ export function AgentFormPage() {
     }
   }
 
-  if (id && existing.loading) return <Loading label={t.common.loading} />;
   return (
+    <div className="space-y-4">
+    {id && existing.loading ? <Loading label={t.common.loading} /> : (
     <Card className="space-y-4">
       <h1 className="font-display text-3xl font-semibold">{id ? form.name || id : "Nuevo agente"}</h1>
+      <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.agentForm.body} points={t.guides.agentForm.points} />
       {error ? <ErrorNote message={error} /> : null}
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Nombre"><input className={controlClass} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} /></Field>
-        <Field label="URL"><input className={controlClass} value={form.endpoint_url} onChange={(event) => setForm({ ...form, endpoint_url: event.target.value })} /></Field>
-        <Field label="Modo">
+        <Field label="URL" hint={t.guides.fields.url}><input className={controlClass} value={form.endpoint_url} onChange={(event) => setForm({ ...form, endpoint_url: event.target.value })} /></Field>
+        <Field label="Modo" hint={t.guides.fields.mode}>
           <select className={controlClass} value={form.mode} onChange={(event) => setForm({ ...form, mode: event.target.value })}>
-            <option value="deterministic">deterministic</option>
-            <option value="llm">llm</option>
+            <option value="deterministic">Determinista, sin modelo</option>
+            <option value="llm">Con modelo</option>
           </select>
         </Field>
-        <Field label="Variante">
+        <Field label="Variante" hint={t.guides.fields.variant}>
           <select className={controlClass} value={form.variant} onChange={(event) => setForm({ ...form, variant: event.target.value })}>
-            <option value="fragile">fragile</option>
-            <option value="resilient">resilient</option>
-            <option value="custom">custom</option>
+            <option value="fragile">Frágil, no reintenta</option>
+            <option value="resilient">Resiliente, reintenta</option>
+            <option value="custom">Personalizada</option>
           </select>
         </Field>
-        <Field label="Adaptador">
+        <Field label="Adaptador" hint={t.guides.fields.adapter}>
           <select className={controlClass} value={form.adapter_mode} onChange={(event) => setForm({ ...form, adapter_mode: event.target.value })}>
             <option value="zentriks">zentriks</option>
             <option value="generic">generic</option>
           </select>
         </Field>
-        <Field label="Instrumentación">
+        <Field label="Instrumentación" hint={t.guides.fields.instrumentation}>
           <select className={controlClass} value={form.instrumentation} onChange={(event) => setForm({ ...form, instrumentation: event.target.value })}>
             <option value="none">none</option>
             <option value="contract">contract</option>
@@ -205,12 +242,12 @@ export function AgentFormPage() {
           </select>
         </Field>
         <Field label="Timeout ms"><input className={controlClass} type="number" value={form.timeout_ms} onChange={(event) => setForm({ ...form, timeout_ms: Number(event.target.value) })} /></Field>
-        <Field label="secret_ref"><input className={controlClass} value={form.secret_ref} onChange={(event) => setForm({ ...form, secret_ref: event.target.value })} placeholder="NOMBRE_DE_VARIABLE" /></Field>
+        <Field label="Referencia del secreto" hint={t.guides.fields.secretRef}><input className={controlClass} value={form.secret_ref} onChange={(event) => setForm({ ...form, secret_ref: event.target.value })} placeholder="NOMBRE_DE_VARIABLE" /></Field>
       </div>
       <Field label="Descripción"><textarea className={controlClass} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></Field>
       <Field label="Headers"><textarea className={`${controlClass} font-mono`} rows={4} value={form.headers} onChange={(event) => setForm({ ...form, headers: event.target.value })} /></Field>
-      <Field label="Request template"><textarea className={`${controlClass} font-mono`} rows={4} value={form.request_template} onChange={(event) => setForm({ ...form, request_template: event.target.value })} /></Field>
-      <Field label="Response paths"><textarea className={`${controlClass} font-mono`} rows={3} value={form.response_paths} onChange={(event) => setForm({ ...form, response_paths: event.target.value })} /></Field>
+      <Field label="Plantilla del pedido" hint={t.guides.fields.requestTemplate}><textarea className={`${controlClass} font-mono`} rows={4} value={form.request_template} onChange={(event) => setForm({ ...form, request_template: event.target.value })} /></Field>
+      <Field label="Campos de la respuesta" hint={t.guides.fields.responsePaths}><textarea className={`${controlClass} font-mono`} rows={3} value={form.response_paths} onChange={(event) => setForm({ ...form, response_paths: event.target.value })} /></Field>
       <label className="flex items-center gap-2 text-sm font-semibold">
         <input type="checkbox" checked={form.chaos_supported} onChange={(event) => setForm({ ...form, chaos_supported: event.target.checked })} />
         Chaos integrado
@@ -221,6 +258,8 @@ export function AgentFormPage() {
       </div>
       {check ? <p className="text-sm font-semibold">{check}</p> : null}
     </Card>
+    )}
+    </div>
   );
 }
 
@@ -275,9 +314,11 @@ export function ScenariosPage() {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
+    <div className="space-y-4">
+      <h1 className="font-display text-3xl font-semibold">{t.app.scenarios}</h1>
+      <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.scenarios.body} points={t.guides.scenarios.points} />
+      <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
       <div className="space-y-3">
-        <h1 className="font-display text-3xl font-semibold">{t.app.scenarios}</h1>
         {list.loading ? <Loading label={t.common.loading} /> : null}
         {list.data?.items.map((row) => (
           <Card key={row.id}>
@@ -299,12 +340,13 @@ export function ScenariosPage() {
         {error ? <ErrorNote message={error} /> : null}
         <Field label="Nombre"><input className={controlClass} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} /></Field>
         <Field label="Descripción"><input className={controlClass} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></Field>
-        <Field label="Peso"><input className={controlClass} type="number" value={draft.weight} onChange={(event) => setDraft({ ...draft, weight: Number(event.target.value) })} /></Field>
-        <Field label="Tags"><input className={controlClass} value={draft.tags} onChange={(event) => setDraft({ ...draft, tags: event.target.value })} /></Field>
-        <Field label="Input"><textarea className={`${controlClass} font-mono`} rows={5} value={draft.input} onChange={(event) => setDraft({ ...draft, input: event.target.value })} /></Field>
-        <Field label="Expected"><textarea className={`${controlClass} font-mono`} rows={6} value={draft.expected} onChange={(event) => setDraft({ ...draft, expected: event.target.value })} /></Field>
+        <Field label="Peso" hint={t.guides.fields.weight}><input className={controlClass} type="number" value={draft.weight} onChange={(event) => setDraft({ ...draft, weight: Number(event.target.value) })} /></Field>
+        <Field label="Etiquetas" hint={t.guides.fields.tags}><input className={controlClass} value={draft.tags} onChange={(event) => setDraft({ ...draft, tags: event.target.value })} /></Field>
+        <Field label="Entrada" hint={t.guides.fields.input}><textarea className={`${controlClass} font-mono`} rows={5} value={draft.input} onChange={(event) => setDraft({ ...draft, input: event.target.value })} /></Field>
+        <Field label="Resultado esperado" hint={t.guides.fields.expected}><textarea className={`${controlClass} font-mono`} rows={6} value={draft.expected} onChange={(event) => setDraft({ ...draft, expected: event.target.value })} /></Field>
         <Button onClick={save} disabled={!draft.name}>{t.common.save}</Button>
       </Card>
+      </div>
     </div>
   );
 }
@@ -366,33 +408,41 @@ export function LaunchPage({ chaosFirst = false }: { chaosFirst?: boolean }) {
   return (
     <div className="space-y-4">
       <h1 className="font-display text-3xl font-semibold">{chaosFirst ? t.app.chaos : t.app.stress}</h1>
+      <PageIntro label={t.guides.label} how={t.guides.how} body={chaosFirst ? t.guides.chaos.body : t.guides.stress.body} points={chaosFirst ? t.guides.chaos.points : t.guides.stress.points} />
       {chaosBlocked ? <ErrorNote message="Chaos no está integrado en este agente. Hace falta que sus dependencias reciban el run_id, como tools-demo." /> : null}
       {error ? <ErrorNote message={error} /> : null}
       <Card className="grid gap-4 md:grid-cols-2">
-        <Field label="Agente">
+        <Field label="Agente" hint={t.guides.fields.agent}>
           <select className={controlClass} value={agentId} onChange={(event) => setAgentId(event.target.value)}>
             {agents.data?.items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </Field>
-        <Field label="Modo">
+        <Field label="Modo" hint={t.guides.fields.runMode}>
           <select className={controlClass} value={mode} onChange={(event) => setMode(event.target.value)}>
-            <option value="fixed_count">fixed_count</option>
-            <option value="steady">steady</option>
+            <option value="fixed_count">Cantidad fija</option>
+            <option value="steady">Continua</option>
           </select>
         </Field>
-        <Field label="Usuarios"><input className={controlClass} type="number" value={virtualUsers} onChange={(event) => setVirtualUsers(Number(event.target.value))} /></Field>
-        <Field label="Ramp-up s"><input className={controlClass} type="number" value={ramp} onChange={(event) => setRamp(Number(event.target.value))} /></Field>
-        <Field label="Duración s"><input className={controlClass} type="number" value={duration} onChange={(event) => setDuration(Number(event.target.value))} /></Field>
-        <Field label="Máximo de tareas"><input className={controlClass} type="number" value={maxTasks} onChange={(event) => setMaxTasks(Number(event.target.value))} /></Field>
-        <Field label="Timeout s"><input className={controlClass} type="number" value={timeout} onChange={(event) => setTimeoutSeconds(Number(event.target.value))} /></Field>
-        <Field label="Semilla"><input className={controlClass} type="number" value={seed} onChange={(event) => setSeed(Number(event.target.value))} /></Field>
-        <Field label="Chaos">
+        <Field label="Usuarios a la vez" hint={t.guides.fields.users}><input className={controlClass} type="number" value={virtualUsers} onChange={(event) => setVirtualUsers(Number(event.target.value))} /></Field>
+        <Field label="Segundos de arranque" hint={t.guides.fields.ramp}><input className={controlClass} type="number" value={ramp} onChange={(event) => setRamp(Number(event.target.value))} /></Field>
+        <Field label="Duración (segundos)" hint={t.guides.fields.duration}><input className={controlClass} type="number" value={duration} onChange={(event) => setDuration(Number(event.target.value))} /></Field>
+        <Field label="Máximo de tareas" hint={t.guides.fields.maxTasks}><input className={controlClass} type="number" value={maxTasks} onChange={(event) => setMaxTasks(Number(event.target.value))} /></Field>
+        <Field label="Tiempo de espera (segundos)" hint={t.guides.fields.timeout}><input className={controlClass} type="number" value={timeout} onChange={(event) => setTimeoutSeconds(Number(event.target.value))} /></Field>
+        <Field label="Semilla" hint={t.guides.fields.seed}><input className={controlClass} type="number" value={seed} onChange={(event) => setSeed(Number(event.target.value))} /></Field>
+        <Field label="Fallo a inyectar" hint={t.guides.fields.chaos}>
           <select className={controlClass} value={chaosType} onChange={(event) => setChaosType(event.target.value)}>
-            {["none", "http_500", "http_429", "latency", "timeout", "invalid_json"].map((item) => <option key={item}>{item}</option>)}
+            {[
+              ["none", "Ninguno"],
+              ["http_500", "Error del servidor"],
+              ["http_429", "Demasiadas peticiones"],
+              ["latency", "Lentitud"],
+              ["timeout", "Tiempo agotado"],
+              ["invalid_json", "Respuesta ilegible"],
+            ].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </Field>
-        <Field label="Probabilidad"><input className={controlClass} type="number" step="0.05" min="0" max="1" value={probability} onChange={(event) => setProbability(Number(event.target.value))} /></Field>
-        <Field label="Delay ms"><input className={controlClass} type="number" value={delay} onChange={(event) => setDelay(Number(event.target.value))} /></Field>
+        <Field label="Probabilidad del fallo" hint={t.guides.fields.probability}><input className={controlClass} type="number" step="0.05" min="0" max="1" value={probability} onChange={(event) => setProbability(Number(event.target.value))} /></Field>
+        <Field label="Demora extra (ms)" hint={t.guides.fields.delay}><input className={controlClass} type="number" value={delay} onChange={(event) => setDelay(Number(event.target.value))} /></Field>
         <div className="md:col-span-2 space-y-2">
           {scenarios.data?.items.map((item) => (
             <label key={item.id} className="flex items-center gap-2 text-sm">
@@ -411,32 +461,65 @@ export function RunsPage() {
   const { t } = useI18n();
   const [status, setStatus] = useState("");
   const [q, setQ] = useState("");
-  const list = useLoad<Page<Run>>(`/api/v1/runs?limit=50${status ? `&status=${status}` : ""}${q ? `&q=${encodeURIComponent(q)}` : ""}`);
+  const [agentId, setAgentId] = useState("");
+  const [mode, setMode] = useState("");
+  const [since, setSince] = useState("");
+  const [until, setUntil] = useState("");
+  const agents = useLoad<Page<Agent>>("/api/v1/agents");
+  const query = new URLSearchParams({ limit: "50" });
+  if (status) query.set("status", status);
+  if (q) query.set("q", q);
+  if (agentId) query.set("agent_id", agentId);
+  if (mode) query.set("mode", mode);
+  if (since) query.set("since", since);
+  if (until) query.set("until", until);
+  const list = useLoad<Page<Run>>(`/api/v1/runs?${query.toString()}`);
   return (
     <div className="space-y-4">
       <h1 className="font-display text-3xl font-semibold">{t.app.runs}</h1>
+      <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.runs.body} points={t.guides.runs.points} />
+      <p className="text-sm text-muted">{t.guides.runsFilters}</p>
       <div className="flex flex-wrap gap-2">
-        <select className={controlClass + " max-w-[180px]"} value={status} onChange={(event) => setStatus(event.target.value)}>
-          <option value="">Todos</option>
-          {["queued", "running", "cancelling", "completed", "cancelled", "failed"].map((item) => <option key={item}>{item}</option>)}
+        <select aria-label={t.app.filterStatus} className={controlClass + " max-w-[180px]"} value={status} onChange={(event) => setStatus(event.target.value)}>
+          <option value="">{t.app.allStatuses}</option>
+          {[["queued", "En cola"], ["running", "En curso"], ["cancelling", "Cancelando"], ["completed", "Terminada"], ["cancelled", "Cancelada"], ["failed", "Fallida"]].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
-        <input className={controlClass + " max-w-xs"} placeholder="Nombre" value={q} onChange={(event) => setQ(event.target.value)} />
+        <select aria-label={t.app.agentSelect} className={controlClass + " max-w-[180px]"} value={agentId} onChange={(event) => setAgentId(event.target.value)}>
+          <option value="">{t.app.allAgents}</option>
+          {agents.data?.items.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
+        </select>
+        <select aria-label={t.app.filterMode} className={controlClass + " max-w-[180px]"} value={mode} onChange={(event) => setMode(event.target.value)}>
+          <option value="">{t.app.allModes}</option>
+          <option value="fixed_count">Cantidad fija</option>
+          <option value="steady">Continua</option>
+        </select>
+        <input aria-label={t.app.filterName} className={controlClass + " max-w-xs"} placeholder={t.app.filterName} value={q} onChange={(event) => setQ(event.target.value)} />
+        <input aria-label={t.app.filterFrom} className={controlClass + " max-w-[160px]"} type="date" value={since} onChange={(event) => setSince(event.target.value)} />
+        <input aria-label={t.app.filterTo} className={controlClass + " max-w-[160px]"} type="date" value={until} onChange={(event) => setUntil(event.target.value)} />
       </div>
       {list.loading ? <Loading label={t.common.loading} /> : null}
       {list.error ? <ErrorNote message={list.error} /> : null}
       {list.data && list.data.items.length === 0 ? <Empty title={t.common.empty} action={<Link to="/app/stress"><Button>Z-Stress</Button></Link>} /> : null}
-      {list.data ? <RunTable runs={list.data.items} /> : null}
+      {list.data ? <RunTable runs={list.data.items} caption={t.guides.runsColumns} /> : null}
     </div>
   );
 }
 
-function RunTable({ runs }: { runs: Run[] }) {
+function RunTable({ runs, caption }: { runs: Run[]; caption?: string }) {
   return (
-    <div className="overflow-auto rounded-card border border-line bg-white">
+    <div className="space-y-2">
+      {caption ? <p className="text-sm text-muted">{caption}</p> : null}
+      <div className="overflow-auto rounded-card border border-line bg-white">
       <table className="w-full text-left text-sm">
-        <thead className="text-xs uppercase text-muted">
-          <tr><th className="p-3">Nombre</th><th>Estado</th><th>Éxito</th><th>P95</th><th>Inicio</th></tr>
-        </thead>
+          <thead className="text-xs uppercase text-muted">
+            <tr>
+              <th className="p-3">Nombre</th>
+              <th>Estado</th>
+              <th title="Parte de las tareas cuyo resultado fue el correcto">Éxito</th>
+              <th title="Tiempo bajo el cual terminó el 95 % de las tareas">P95</th>
+              <th>Inicio</th>
+            </tr>
+          </thead>
         <tbody>
           {runs.map((run) => (
             <tr key={run.id} className="border-t border-line">
@@ -449,6 +532,7 @@ function RunTable({ runs }: { runs: Run[] }) {
           ))}
         </tbody>
       </table>
+      </div>
     </div>
   );
 }
@@ -557,20 +641,23 @@ export function RunDetailPage() {
           <Button variant="ghost" onClick={() => download("csv")}>CSV</Button>
         </div>
       </div>
+      <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.runDetail.body} points={t.guides.runDetail.points} />
       {run.data.error ? <ErrorNote message={run.data.error} /> : null}
       {!metrics ? <Empty title={t.common.empty} /> : (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Metric label="Éxito funcional" value={pct(metrics.functional_success)} />
-            <Metric label="P95" value={ms(metrics.p95_ms)} />
-            <Metric label="Throughput" value={num(metrics.throughput_per_s)} />
-            <Metric label="Concurrencia pico" value={String(metrics.peak_concurrency)} />
-            <Metric label="Iniciadas" value={String(metrics.tasks_started)} />
-            <Metric label="Finalizadas" value={String(metrics.tasks_completed)} />
-            <Metric label="Cobertura" value={pct(metrics.evaluation_coverage)} />
-            <Metric label="Costo USD" value={metrics.cost_usd === null ? t.common.na : num(metrics.cost_usd, 4)} />
+            <Metric label={t.guides.metrics.success} value={pct(metrics.functional_success)} hint={t.guides.metrics.successHint} />
+            <Metric label={t.guides.metrics.p95} value={ms(metrics.p95_ms)} hint={t.guides.metrics.p95Hint} />
+            <Metric label={t.guides.metrics.throughput} value={num(metrics.throughput_per_s)} hint={t.guides.metrics.throughputHint} />
+            <Metric label={t.guides.metrics.concurrency} value={String(metrics.peak_concurrency)} hint={t.guides.metrics.concurrencyHint} />
+            <Metric label={t.guides.metrics.started} value={String(metrics.tasks_started)} hint={t.guides.metrics.startedHint} />
+            <Metric label={t.guides.metrics.finished} value={String(metrics.tasks_completed)} hint={t.guides.metrics.finishedHint} />
+            <Metric label={t.guides.metrics.coverage} value={pct(metrics.evaluation_coverage)} hint={t.guides.metrics.coverageHint} />
+            <Metric label={t.guides.metrics.cost} value={metrics.cost_usd === null ? t.common.na : num(metrics.cost_usd, 4)} hint={t.guides.metrics.costHint} />
           </div>
-          <Card className="h-64">
+          <Card>
+            <p className="mb-2 text-sm text-muted">{t.guides.runChart}</p>
+            <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={run.data.series}>
                 <CartesianGrid stroke="#DFE8F3" />
@@ -580,16 +667,19 @@ export function RunDetailPage() {
                 <Line type="monotone" dataKey="functional_success" stroke="#1B17FF" dot={false} connectNulls />
               </LineChart>
             </ResponsiveContainer>
+            </div>
           </Card>
           <Card>
             <h2 className="font-semibold">Errores</h2>
-            {Object.keys(metrics.errors).length === 0 ? <p className="text-sm text-muted">{t.common.empty}</p> : (
+            <p className="mt-1 text-sm text-muted">{t.guides.errorsNote}</p>
+            {Object.keys(metrics.errors).length === 0 ? null : (
               <ul className="mt-2 text-sm">{Object.entries(metrics.errors).map(([key, value]) => <li key={key}>{key}: {value}</li>)}</ul>
             )}
           </Card>
         </>
       )}
       <Card className="overflow-auto">
+        <p className="mb-3 text-sm text-muted">{t.guides.runSamples}</p>
         <table className="w-full text-left text-sm">
           <thead className="text-xs uppercase text-muted"><tr><th>#</th><th>Escenario</th><th>HTTP</th><th>Funcional</th><th>Latencia</th><th>Error</th></tr></thead>
           <tbody>
@@ -617,7 +707,8 @@ export function BlackBoxPage() {
   return (
     <div className="space-y-4">
       <h1 className="font-display text-3xl font-semibold">{t.app.blackbox}</h1>
-      <input className={controlClass + " max-w-md"} placeholder="trace, escenario o error" value={q} onChange={(event) => setQ(event.target.value)} />
+      <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.blackbox.body} points={t.guides.blackbox.points} />
+      <input aria-label={t.guides.searchTraces} className={controlClass + " max-w-md"} placeholder={t.guides.searchTraces} value={q} onChange={(event) => setQ(event.target.value)} />
       {list.loading ? <Loading label={t.common.loading} /> : null}
       {list.data && list.data.items.length === 0 ? <Empty title={t.common.empty} /> : null}
       <div className="space-y-2">
@@ -663,6 +754,7 @@ export function TracePage() {
         <h1 className="font-display text-2xl font-semibold">Traza</h1>
         <Button variant="ghost" onClick={replay}>Replay sandbox</Button>
       </div>
+      <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.trace.body} points={t.guides.trace.points} />
       {message ? <ErrorNote message={message} /> : null}
       <p className="font-mono text-xs text-muted">{id}</p>
       <Card className="space-y-3">
@@ -677,9 +769,9 @@ export function TracePage() {
         ))}
       </Card>
       <div className="grid gap-3 md:grid-cols-3">
-        <Card><h2 className="font-semibold">Hechos</h2><ul className="mt-2 list-disc pl-4 text-sm text-muted">{trace.data.diagnosis.facts.map((item) => <li key={item}>{item}</li>)}</ul></Card>
-        <Card><h2 className="font-semibold">Hipótesis</h2><ul className="mt-2 list-disc pl-4 text-sm text-muted">{trace.data.diagnosis.inferences.map((item) => <li key={item}>{item}</li>)}</ul></Card>
-        <Card><h2 className="font-semibold">Acciones</h2><ul className="mt-2 list-disc pl-4 text-sm text-muted">{trace.data.diagnosis.actions.map((item) => <li key={item}>{item}</li>)}</ul></Card>
+        <Card><h2 className="font-semibold">Hechos</h2><p className="mt-1 text-xs text-muted">{t.guides.traceFacts}</p><ul className="mt-2 list-disc pl-4 text-sm text-muted">{trace.data.diagnosis.facts.map((item) => <li key={item}>{item}</li>)}</ul></Card>
+        <Card><h2 className="font-semibold">Hipótesis</h2><p className="mt-1 text-xs text-muted">{t.guides.traceGuess}</p><ul className="mt-2 list-disc pl-4 text-sm text-muted">{trace.data.diagnosis.inferences.map((item) => <li key={item}>{item}</li>)}</ul></Card>
+        <Card><h2 className="font-semibold">Qué revisar</h2><p className="mt-1 text-xs text-muted">{t.guides.traceNext}</p><ul className="mt-2 list-disc pl-4 text-sm text-muted">{trace.data.diagnosis.actions.map((item) => <li key={item}>{item}</li>)}</ul></Card>
       </div>
     </div>
   );
@@ -714,20 +806,21 @@ export function GatePage() {
   return (
     <div className="space-y-4">
       <h1 className="font-display text-3xl font-semibold">{t.app.gate}</h1>
-      <p className="text-sm text-muted">No es una certificación oficial.</p>
+      <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.gate.body} points={t.guides.gate.points} />
       {error ? <ErrorNote message={error} /> : null}
       <Card className="grid gap-3 md:grid-cols-2">
-        <Field label="Política">
+        <Field label="Política" hint={t.guides.fields.policy}>
           <select className={controlClass} value={policyId} onChange={(event) => setPolicyId(event.target.value)}>
             {policies.data?.items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </Field>
-        <Field label="Ejecución">
+        <Field label="Ejecución" hint={t.guides.fields.run}>
           <select className={controlClass} value={runId} onChange={(event) => setRunId(event.target.value)}>
             <option value="">Elegir</option>
             {runs.data?.items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </Field>
+        <p className="text-sm text-muted md:col-span-2">{t.guides.gateEditor}</p>
         <textarea className={`${controlClass} font-mono md:col-span-2`} rows={10} value={body} onChange={(event) => setBody(event.target.value)} />
         <Button onClick={evaluate} disabled={!runId || !body}>Evaluar</Button>
         <Button variant="ghost" onClick={async () => { await api("/api/v1/policies", { method: "POST", body: JSON.stringify({ name: "Nueva política", body: JSON.parse(body) }) }); setRefresh((value) => value + 1); }}>Guardar copia</Button>
@@ -889,21 +982,23 @@ export function ComparePage() {
   return (
     <div className="space-y-4">
       <h1 className="font-display text-3xl font-semibold">{t.app.compare}</h1>
+      <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.compare.body} points={t.guides.compare.points} />
       {error ? <ErrorNote message={error} /> : null}
       <Card className="grid gap-3 md:grid-cols-2">
-        <Field label="Base"><select className={controlClass} value={baseline} onChange={(event) => setBaseline(event.target.value)}>{runOptions(runs.data)}</select></Field>
-        <Field label="Candidato"><select className={controlClass} value={candidate} onChange={(event) => setCandidate(event.target.value)}>{runOptions(runs.data)}</select></Field>
+        <Field label="Base" hint={t.guides.fields.baseline}><select className={controlClass} value={baseline} onChange={(event) => setBaseline(event.target.value)}>{runOptions(runs.data)}</select></Field>
+        <Field label="Candidato" hint={t.guides.fields.candidate}><select className={controlClass} value={candidate} onChange={(event) => setCandidate(event.target.value)}>{runOptions(runs.data)}</select></Field>
         <Button onClick={load} disabled={!baseline || !candidate}>Comparar</Button>
       </Card>
       {report ? (
         <Card className="space-y-3">
           {report.warnings.map((warning) => <p key={warning} className="text-sm text-warn">{warning}</p>)}
+          <p className="text-sm text-muted">{t.guides.compareTable}</p>
           <table className="w-full text-left text-sm">
-            <thead><tr><th>Métrica</th><th>Base</th><th>Candidato</th><th>Δ</th><th>Δ%</th></tr></thead>
+            <thead><tr><th>Qué se compara</th><th>Base</th><th>Candidato</th><th>Δ</th><th>Δ%</th></tr></thead>
             <tbody>
               {Object.entries(report.deltas).map(([key, value]) => (
                 <tr key={key} className="border-t border-line">
-                  <td className="py-1">{key}</td>
+                  <td className="py-1">{t.guides.metricNames[key as keyof typeof t.guides.metricNames] ?? key}</td>
                   <td>{value.baseline ?? t.common.na}</td>
                   <td>{value.candidate ?? t.common.na}</td>
                   <td>{value.absolute ?? t.common.na}</td>
@@ -991,7 +1086,7 @@ export function DemoPage() {
   return (
     <div className="space-y-4">
       <h1 className="font-display text-3xl font-semibold">{t.app.demo}</h1>
-      <p className="text-sm text-muted">Determinista. Cada paso usa el motor real. Sin clave de modelo.</p>
+      <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.demo.body} points={t.guides.demo.points} />
       {error ? <ErrorNote message={error} /> : null}
       <Card className="space-y-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -1002,9 +1097,9 @@ export function DemoPage() {
           <ol className="grid gap-2 md:grid-cols-3">
             {story.map((item) => (
               <li key={item.step} className="rounded-lg border border-line p-3 text-sm">
-                <strong className="capitalize">{item.step}</strong>
-                <p className="mt-1">Éxito {pct(item.run.metrics?.functional_success)} · p95 {ms(item.run.metrics?.p95_ms)}</p>
-                <p className="mt-1">Gate {item.gate ? <Badge status={item.gate} /> : t.common.na}</p>
+                <strong>{t.guides.demoSteps[item.step as "baseline" | "chaos" | "recovery"].title}</strong>
+                <p className="mt-1">Éxito de la tarea {pct(item.run.metrics?.functional_success)} · P95 {ms(item.run.metrics?.p95_ms)}</p>
+                <p className="mt-1">Reglas {item.gate ? <Badge status={item.gate} /> : t.common.na}</p>
               </li>
             ))}
           </ol>
@@ -1015,7 +1110,8 @@ export function DemoPage() {
           const current = status.data?.steps[step];
           return (
             <Card key={step}>
-              <h2 className="font-semibold capitalize">{step}</h2>
+              <h2 className="font-semibold">{t.guides.demoSteps[step].title}</h2>
+              <p className="mt-1 text-sm text-muted">{t.guides.demoSteps[step].body}</p>
               {current ? <p className="mt-2 text-sm">Éxito {pct(current.metrics?.functional_success)} · <Badge status={current.status} /></p> : <p className="mt-2 text-sm text-muted">{t.common.empty}</p>}
               <div className="mt-3 flex gap-2">
                 <Button onClick={() => run(step)} disabled={Boolean(status.data?.active_run_id)}>Ejecutar</Button>
@@ -1029,8 +1125,8 @@ export function DemoPage() {
         <Link to={status.data?.steps.chaos && status.data.steps.recovery ? `/app/compare?baseline=${status.data.steps.chaos.id}&candidate=${status.data.steps.recovery.id}` : "/app/compare"}>
           <Button variant="ghost">{t.app.compareStory}</Button>
         </Link>
-        <Button variant="ghost" onClick={download}>Descargar sesión</Button>
-        <Button variant="danger" onClick={() => setConfirm(true)}>Reset demo</Button>
+        <Button variant="ghost" onClick={download}>Descargar resultados</Button>
+        <Button variant="danger" onClick={() => setConfirm(true)}>Borrar pruebas de la demo</Button>
       </div>
       {confirm ? (
         <Card>
@@ -1049,19 +1145,28 @@ export function SettingsPage() {
   const { t } = useI18n();
   const meta = useLoad<Meta>("/api/v1/meta");
   const health = useLoad<Health>("/api/v1/health");
-  if (meta.loading || health.loading) return <Loading label={t.common.loading} />;
+  if (meta.loading || health.loading) {
+    return (
+      <div className="space-y-4">
+        <h1 className="font-display text-3xl font-semibold">{t.app.settings}</h1>
+        <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.settings.body} points={t.guides.settings.points} />
+        <Loading label={t.common.loading} />
+      </div>
+    );
+  }
   return (
     <div className="space-y-4">
       <h1 className="font-display text-3xl font-semibold">{t.app.settings}</h1>
+      <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.settings.body} points={t.guides.settings.points} />
       <Card className="space-y-2 text-sm">
-        <p>Versión {meta.data?.version}</p>
-        <p>Máximo de usuarios {meta.data?.max_vus}</p>
-        <p>Máximo de tareas {meta.data?.max_tasks}</p>
-        <p>Duración máxima {meta.data?.max_duration_seconds}s</p>
-        <p>RPS {meta.data?.max_rps}</p>
-        <p>LLM {meta.data?.llm_configured ? meta.data.llm_provider : "LLM no configurado"}</p>
-        <p>API {health.data?.status} · agent {health.data?.agent_demo} · tools {health.data?.tools_demo}</p>
-        <p className="text-muted">La allowlist de destinos se edita en el servidor, no desde esta pantalla.</p>
+        <p>Versión de este laboratorio: {meta.data?.version}</p>
+        <p>Tope de usuarios en paralelo: {meta.data?.max_vus}. Una prueba no puede pasar de este número.</p>
+        <p>Tope de tareas por prueba: {meta.data?.max_tasks}.</p>
+        <p>Tope de duración: {meta.data?.max_duration_seconds} segundos.</p>
+        <p>Tope de peticiones por segundo: {meta.data?.max_rps}.</p>
+        <p>Modelo de lenguaje: {meta.data?.llm_configured ? meta.data.llm_provider : "no configurado. La demo determinista no lo necesita."}</p>
+        <p>Estado local: servicio {health.data?.status}, agente de ejemplo {health.data?.agent_demo}, herramientas {health.data?.tools_demo}.</p>
+        <p className="text-muted">Los destinos permitidos se editan en el servidor, no desde esta pantalla.</p>
       </Card>
       <AlertSettingsCard />
     </div>

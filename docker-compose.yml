@@ -34,6 +34,7 @@ services:
       ALLOWED_TARGETS: agent-demo:8081,tools-demo:8082,127.0.0.1,localhost
       DEMO_AGENT_URL: http://agent-demo:8081/invoke
       DEMO_TOOLS_URL: http://tools-demo:8082
+      CHAOS_PROXY_UPSTREAM: http://tools-demo:8082
       INGEST_SECRET: ${INGEST_SECRET:-change-me-local-only}
       MAX_VUS: ${MAX_VUS:-20}
       MAX_TASKS: ${MAX_TASKS:-1000}

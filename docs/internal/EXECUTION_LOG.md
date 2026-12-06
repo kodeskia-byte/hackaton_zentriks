@@ -64,8 +64,33 @@ Traza `14af9000-5758-464e-bffc-dda38e38948b` (muestra 0 del chaos): span `get_or
 
 También se abrieron Ajustes (versión 0.1.0, API/agent/tools ok) y la ruta inexistente `/no-existe`.
 
+## Compose, 2026-12-05
+
+`docker compose up --build -d` construyó y dejó sanos los cuatro servicios. El backend publica `127.0.0.1:8000` y el frontend `127.0.0.1:5173`. `CHAOS_PROXY_UPSTREAM` apunta a `http://tools-demo:8082` dentro de la red de Compose.
+
+`GET /api/v1/health` respondió `ok` (database, agent_demo y tools_demo ok; `llm_configured` false). `GET /api/v1/alerts/status` respondió modo efectivo `mock`. El frontend nginx devolvió 200 y el proxy `/api/v1/health` también.
+
+`scripts/smoke_test.py` contra ese stack salió 0. Run `c278c321-ee87-48fc-b36a-8bc5854991fb`, 12/12 tareas, éxito funcional 1.0, p95 292.8 ms, pico 3. El gate de la política demo es FAIL porque `min_evaluated_tasks` vio 12 y el umbral es 20.
+
+Tests después de unir `develop`: backend 12, tools 2, agent 4, SDK 1.
+
+## Sprint consola, 2026-12-05
+
+Quedó en `SPRINT.md`. Se implementó el menú plegable, breadcrumbs, selector de agente, avisos locales y filtros de historial (estado, agente, modo, nombre y fechas `since`/`until`). Playwright `frontend/e2e/console.spec.ts` pasó en Chrome contra Vite en el puerto 5174. `PLAN.md` y `EXECUTION_LOG.md` en la raíz son enlaces a `docs/internal/`.
+
+## Sprint claridad de vistas, 2026-12-05
+
+Feedback: Resumen, Demo Lab, Ejecuciones y el resto no se entendían.
+
+- Cada ruta de `/app` muestra un recuadro «Para qué sirve» y «Qué puedes hacer aquí», con copy en español llano (ES/EN en `frontend/src/i18n/dictionary.ts`).
+- Los formularios llevan hint por campo. Los filtros del historial usan etiquetas legibles.
+- Resumen incluye un mapa de la consola con enlace y una línea por pantalla.
+- Vitest deja de recoger `e2e/` (`vitest.config.ts`). `frontend/test-results/` está en `.gitignore`.
+- Frontend Docker reconstruido: `docker compose up --build -d frontend`. Consola en http://127.0.0.1:5173.
+
+Tests de esta pasada: backend 13, tools 2, agent 4, SDK 1. `npx tsc --noEmit` ok. Vitest 2 passed tras excluir e2e. La descarga de Chromium para Playwright falló por timeout; el spec e2e no se re-ejecutó aquí.
+
 ## Pendiente
 
-- `docker compose up --build` no se ejecutó: 5173 y 8000 ya servían el stack local verificado.
-- Ninguna llamada a un proveedor LLM.
-- Playwright no está instalado. La consola se recorrió con el navegador del IDE y un Chrome headless para el WebSocket.
+- Ninguna llamada a un proveedor LLM. Las alertas telefónicas quedan en mock.
+- Chromium de Playwright no descargado (timeout). El paquete `@playwright/test` sí está en el frontend.

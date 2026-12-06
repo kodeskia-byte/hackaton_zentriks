@@ -1,8 +1,18 @@
+from datetime import datetime, timezone
+
 from app.config import Settings
+from app.routers.http import day_bound
 from app.services.evaluators import evaluate_outcome
 from app.services.gate import evaluate_policy
 from app.services.metrics import absolute_delta, compute_metrics, percentile, relative_delta
 from app.services.safety import TargetRejected, assert_target_allowed, csv_cell, redact
+
+
+def test_run_date_bounds_are_utc_days():
+    start = day_bound("2026-12-05", False)
+    end = day_bound("2026-12-05", True)
+    assert start == datetime(2026, 12, 5, tzinfo=timezone.utc)
+    assert end.hour == 23 and end.tzinfo == timezone.utc
 
 
 def test_percentiles_use_linear_interpolation():

@@ -1,4 +1,4 @@
-import { LoaderCircle } from "lucide-react";
+import { Info, LoaderCircle } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 export function Button({
@@ -23,10 +23,11 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
   return <section className={`rounded-card border border-line bg-white p-5 shadow-card ${className}`}>{children}</section>;
 }
 
-export function Field({ label, children }: { label: string; children: ReactNode }) {
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <label className="block text-sm">
-      <span className="mb-1.5 block font-semibold text-ink">{label}</span>
+      <span className="mb-1 block font-semibold text-ink">{label}</span>
+      {hint ? <span className="mb-1.5 block text-xs font-normal leading-snug text-muted">{hint}</span> : null}
       {children}
     </label>
   );
@@ -69,11 +70,39 @@ export function ErrorNote({ message }: { message: string }) {
   return <p className="rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-rose-800">{message}</p>;
 }
 
-export function Metric({ label, value }: { label: string; value: string }) {
+export function Metric({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="rounded-2xl border border-line bg-ice px-4 py-3">
       <p className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</p>
       <p className="mt-1 font-display text-2xl font-semibold text-ink">{value}</p>
+      {hint ? <p className="mt-1 text-xs leading-snug text-muted">{hint}</p> : null}
     </div>
+  );
+}
+
+export function PageIntro({ label, body, points, how }: { label: string; body: string; points?: readonly string[]; how?: string }) {
+  return (
+    <section className="rounded-2xl border border-accent/30 bg-accent/[0.06] px-5 py-4 shadow-card" aria-label={label}>
+      <div className="flex gap-3">
+        <Info className="mt-0.5 h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-wide text-accent">{label}</p>
+          <p className="mt-1 text-base font-medium leading-relaxed text-ink">{body}</p>
+          {points && points.length > 0 ? (
+            <>
+              {how ? <p className="mt-3 text-xs font-bold uppercase tracking-wide text-muted">{how}</p> : null}
+              <ul className="mt-2 space-y-1.5 text-sm leading-relaxed text-ink">
+                {points.map((point) => (
+                  <li key={point} className="flex gap-2">
+                    <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </div>
+      </div>
+    </section>
   );
 }

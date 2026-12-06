@@ -489,6 +489,16 @@ async def create_run(body: RunIn, session: AsyncSession = Depends(get_db), setti
     return run_dict(run)
 
 
+def day_bound(value: str, end: bool) -> datetime:
+    try:
+        day = datetime.strptime(value, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    except ValueError as exc:
+        raise HTTPException(400, "Fecha inválida. Usa AAAA-MM-DD") from exc
+    if end:
+        return day.replace(hour=23, minute=59, second=59, microsecond=999999)
+    return day
+
+
 @router.get("/runs")
 async def list_runs(
     session: AsyncSession = Depends(get_db),
@@ -496,6 +506,8 @@ async def list_runs(
     agent_id: str | None = None,
     mode: str | None = None,
     q: str | None = None,
+    since: str | None = None,
+    until: str | None = None,
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
 ):
@@ -508,6 +520,10 @@ async def list_runs(
         filters.append(Run.mode == mode)
     if q:
         filters.append(Run.name.ilike(f"%{q}%"))
+    if since:
+        filters.append(Run.created_at >= day_bound(since, False))
+    if until:
+        filters.append(Run.created_at <= day_bound(until, True))
     count_query = select(func.count()).select_from(Run)
     list_query = select(Run).order_by(Run.created_at.desc())
     for item in filters:
