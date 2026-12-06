@@ -407,7 +407,10 @@ export function LaunchPage({ chaosFirst = false }: { chaosFirst?: boolean }) {
 
   return (
     <div className="space-y-4">
-      <h1 className="font-display text-3xl font-semibold">{chaosFirst ? t.app.chaos : t.app.stress}</h1>
+      <div className="flex items-center gap-3">
+        {!chaosFirst ? <img src="/z-stress.png" alt="Z-Stress" className="h-14 w-14 shrink-0 rounded-xl object-cover shadow-card" /> : null}
+        <h1 className="font-display text-3xl font-semibold">{chaosFirst ? t.app.chaos : t.app.stress}</h1>
+      </div>
       <PageIntro label={t.guides.label} how={t.guides.how} body={chaosFirst ? t.guides.chaos.body : t.guides.stress.body} points={chaosFirst ? t.guides.chaos.points : t.guides.stress.points} />
       {chaosBlocked ? <ErrorNote message="Chaos no está integrado en este agente. Hace falta que sus dependencias reciban el run_id, como tools-demo." /> : null}
       {error ? <ErrorNote message={error} /> : null}
@@ -707,7 +710,10 @@ export function BlackBoxPage() {
   const list = useLoad<Page<Sample>>(`/api/v1/traces?limit=50${q ? `&q=${encodeURIComponent(q)}` : ""}`);
   return (
     <div className="space-y-4">
-      <h1 className="font-display text-3xl font-semibold">{t.app.blackbox}</h1>
+      <div className="flex items-center gap-3">
+        <img src="/robot1.png" alt="Z-BlackBox" className="h-14 w-14 shrink-0 rounded-xl object-cover shadow-card" />
+        <h1 className="font-display text-3xl font-semibold">{t.app.blackbox}</h1>
+      </div>
       <PageIntro label={t.guides.label} how={t.guides.how} body={t.guides.blackbox.body} points={t.guides.blackbox.points} />
       <input aria-label={t.guides.searchTraces} className={controlClass + " w-full sm:max-w-md"} placeholder={t.guides.searchTraces} value={q} onChange={(event) => setQ(event.target.value)} />
       {list.loading ? <Loading label={t.common.loading} /> : null}
