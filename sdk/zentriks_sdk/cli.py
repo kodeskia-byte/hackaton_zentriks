@@ -27,8 +27,11 @@ class CliError(Exception):
 def _call(base_url: str, method: str, path: str, body: dict | None = None) -> dict:
     headers = {"Content-Type": "application/json"}
     token = os.environ.get("ZENTRIKS_API_TOKEN", "").strip()
+    key = os.environ.get("ZENTRIKS_API_KEY", "").strip()
     if token:
         headers["Authorization"] = f"Bearer {token}"
+    elif key:
+        headers["X-API-Key"] = key
     data = None if body is None else json.dumps(body).encode()
     request = urllib.request.Request(base_url.rstrip("/") + path, data=data, headers=headers, method=method)
     try:
@@ -165,6 +168,41 @@ def cmd_demo(args: argparse.Namespace) -> int:
     return worst
 
 
+def cmd_runs_list(args: argparse.Namespace) -> int:
+    path = f"/api/v1/runs?limit={args.limit}" + (f"&status={args.status}" if args.status else "") + (f"&agent_id={args.agent}" if args.agent else "")
+    page = _call(args.base_url, "GET", path)
+    if args.json:
+        print(json.dumps(page, indent=2, ensure_ascii=False))
+        return 0
+    for run in page.get("items", []):
+        metrics = run.get("metrics") or {}
+        print(f"{run['id']}  {run['status']:10} {run['agent_id']:18} éxito {_fmt(metrics.get('functional_success')):>5}  {run['name']}")
+    print(f"{len(page.get('items', []))} de {page.get('total')} runs")
+    return 0
+
+
+def cmd_runs_export(args: argparse.Namespace) -> int:
+    url = f"{args.base_url.rstrip('/')}/api/v1/runs/{args.run_id}/export?format={args.format}"
+    headers = {}
+    if os.environ.get("ZENTRIKS_API_TOKEN", "").strip():
+        headers["Authorization"] = f"Bearer {os.environ['ZENTRIKS_API_TOKEN'].strip()}"
+    elif os.environ.get("ZENTRIKS_API_KEY", "").strip():
+        headers["X-API-Key"] = os.environ["ZENTRIKS_API_KEY"].strip()
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as response:
+            sys.stdout.write(response.read().decode())
+    except urllib.error.HTTPError as exc:
+        raise CliError(f"export -> HTTP {exc.code}") from exc
+    return 0
+
+
+def cmd_keys_create(args: argparse.Namespace) -> int:
+    created = _call(args.base_url, "POST", "/api/v1/api-keys", {"name": args.name, "scopes": args.scopes.split(",")})
+    print(f"API key «{created['name']}» ({', '.join(created['scopes'])}). Guárdala ahora: no se vuelve a mostrar.", file=sys.stderr)
+    print(created["key"])
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="zentriks", description="Zentriks: stress, chaos y gate para agentes. No es una certificación.")
     parser.add_argument("--base-url", default=os.environ.get("ZENTRIKS_BASE_URL", DEFAULT_BASE_URL))
@@ -185,6 +223,27 @@ def build_parser() -> argparse.ArgumentParser:
     gate.add_argument("--chaos-supported", action="store_true", help="Con --agent-url: el agente acepta chaos en el payload")
     gate.add_argument("--json", action="store_true", help="Imprime el reporte completo en JSON")
     gate.set_defaults(func=cmd_gate)
+
+    runs = sub.add_parser("runs", help="Consultar y exportar ejecuciones").add_subparsers(dest="runs_command", required=True)
+    runs_list = runs.add_parser("list", help="Lista los últimos runs")
+    runs_list.add_argument("--limit", type=int, default=20)
+    runs_list.add_argument("--status", default=None)
+    runs_list.add_argument("--agent", default=None)
+    runs_list.add_argument("--json", action="store_true")
+    runs_list.add_argument("--base-url", dest="base_url_override", default=None)
+    runs_list.set_defaults(func=cmd_runs_list)
+    runs_export = runs.add_parser("export", help="Exporta un run a la salida estándar")
+    runs_export.add_argument("run_id")
+    runs_export.add_argument("--format", choices=["json", "csv"], default="csv")
+    runs_export.add_argument("--base-url", dest="base_url_override", default=None)
+    runs_export.set_defaults(func=cmd_runs_export)
+
+    keys = sub.add_parser("keys", help="API keys").add_subparsers(dest="keys_command", required=True)
+    keys_create = keys.add_parser("create", help="Crea una API key y la imprime una sola vez")
+    keys_create.add_argument("--name", required=True)
+    keys_create.add_argument("--scopes", default="read", help="read, write, admin separados por coma")
+    keys_create.add_argument("--base-url", dest="base_url_override", default=None)
+    keys_create.set_defaults(func=cmd_keys_create)
 
     demo = sub.add_parser("demo", help="Ejecuta baseline, chaos y recovery del Demo Lab")
     demo.add_argument("--base-url", dest="base_url_override", default=None)

@@ -59,6 +59,11 @@ class Settings(BaseSettings):
     elevenlabs_agent_phone_number_id: str = ""
     elevenlabs_allow_override: bool = False
     public_base_url: str = ""
+    # API para integraciones (docs/api.md): off | writes | all. Default off para no romper la demo local.
+    api_auth: str = "off"
+    api_rate_limit_per_min: int = 60
+    # Webhooks: hosts permitidos (coma). Vacío = solo los de ALLOWED_TARGETS.
+    webhook_allowed_hosts: str = ""
 
     @model_validator(mode="after")
     def _require_real_secret_outside_local(self) -> "Settings":
@@ -89,6 +94,11 @@ class Settings(BaseSettings):
             eleven = [name for name in ("ELEVENLABS_API_KEY", "ELEVENLABS_AGENT_ID", "ELEVENLABS_AGENT_PHONE_NUMBER_ID") if blank(name)]
             return to_number + eleven
         return []
+
+    @property
+    def api_auth_mode(self) -> str:
+        mode = self.api_auth.strip().lower()
+        return mode if mode in {"off", "writes", "all"} else "off"
 
     @property
     def alert_requested_mode(self) -> str:

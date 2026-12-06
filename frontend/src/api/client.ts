@@ -6,10 +6,25 @@ export class ApiError extends Error {
   }
 }
 
+// Con API_AUTH=all el backend exige una API key: la consola la guarda en este navegador (nunca en el build).
+export const API_KEY_STORAGE = "zentriks-api-key";
+export const AUTH_REQUIRED_EVENT = "zentriks-auth-required";
+
+export function storedApiKey(): string | null {
+  try {
+    return window.localStorage.getItem(API_KEY_STORAGE);
+  } catch {
+    return null;
+  }
+}
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
   if (init?.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  const key = storedApiKey();
+  if (key && !headers.has("X-API-Key") && !headers.has("Authorization")) headers.set("X-API-Key", key);
   const response = await fetch(path, { ...init, headers });
+  if (response.status === 401) window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT));
   if (!response.ok) {
     let detail = response.statusText;
     try {

@@ -100,7 +100,7 @@ async def _forward(method: str, url: str, headers: dict, body: bytes) -> tuple[i
             return response.status_code, bytes(data), response.headers.get("content-type", "application/octet-stream")
 
 
-@router.api_route("/{run_id}/{upstream_path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
+@router.api_route("/{run_id}/{upstream_path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
 async def chaos_proxy(
     run_id: str,
     upstream_path: str,

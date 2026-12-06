@@ -144,6 +144,13 @@ export const es = {
     allStatuses: "Todos los estados",
     allModes: "Todos los modos",
   },
+  apiKey: {
+    title: "Ingresar API key",
+    body: "Este servidor exige una API key (API_AUTH=all). Pídele una a quien administra Zentriks. Se guarda solo en este navegador.",
+    placeholder: "zk_…",
+    save: "Guardar y recargar",
+    forget: "Olvidar la clave guardada",
+  },
   flows: {
     title: "Pasos del flujo",
     intro: "Cada paso del navegador es una tarea: pasa o falla. Las capturas ocultan los campos de contraseña.",
@@ -541,6 +548,13 @@ export const en: Dictionary = {
     filterTo: "To",
     allStatuses: "All statuses",
     allModes: "All modes",
+  },
+  apiKey: {
+    title: "Enter API key",
+    body: "This server requires an API key (API_AUTH=all). Ask your Zentriks administrator for one. It is stored only in this browser.",
+    placeholder: "zk_…",
+    save: "Save and reload",
+    forget: "Forget the stored key",
   },
   flows: {
     title: "Flow steps",

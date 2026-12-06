@@ -7,17 +7,21 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
+from sqlalchemy import select
 from starlette.requests import Request
 
 from app.config import get_settings
 from app.db import get_sessionmaker, init_db
+from app.models.entities import ApiKey, utcnow
 from app.routers.alerts import router as alerts_router
 from app.routers.chaos_proxy import router as chaos_proxy_router
 from app.routers.http import router
 from app.routers.flows import purge_old_artifacts, router as flows_router
 from app.routers.injection import router as injection_router
+from app.routers.integrations import router as integrations_router
 from app.services.runner import mark_interrupted
+from app.services import api_keys
 from app.services.seed import ensure_seed
 
 
@@ -37,7 +41,24 @@ async def lifespan(_app: FastAPI):
     yield
 
 
-app = FastAPI(title="Zentriks AI Reliability", version=get_settings().version, lifespan=lifespan)
+app = FastAPI(
+    title="Zentriks AI Reliability",
+    version=get_settings().version,
+    lifespan=lifespan,
+    # Bajo /api para que queden accesibles detrás del nginx del frontend (que solo proxea /api).
+    docs_url="/api/docs",
+    openapi_url="/api/v1/openapi.json",
+    openapi_tags=[
+        {"name": "runs", "description": "Ejecuciones, métricas y resultados por tarea"},
+        {"name": "gate", "description": "Veredictos PASS/FAIL/INCONCLUSIVE"},
+        {"name": "metrics", "description": "Resúmenes por agente"},
+        {"name": "export", "description": "Exportación JSON/CSV"},
+        {"name": "webhooks", "description": "Eventos firmados con HMAC-SHA256"},
+        {"name": "api-keys", "description": "Claves por cliente (scopes read/write/admin)"},
+        {"name": "flows", "description": "Flujos web con Playwright"},
+        {"name": "injection", "description": "Suite de inyección controlada"},
+    ],
+)
 settings = get_settings()
 app.add_middleware(
     CORSMiddleware,
@@ -50,6 +71,7 @@ app.include_router(chaos_proxy_router)
 app.include_router(alerts_router)
 app.include_router(injection_router)
 app.include_router(flows_router)
+app.include_router(integrations_router)
 
 
 @app.middleware("http")
@@ -66,21 +88,57 @@ async def guard_origin(request: Request, call_next):
     return await call_next(request)
 
 
+# Rutas sin API key: salud, ingesta (usa X-Ingest-Secret), audio de alertas (uuid4) y documentación OpenAPI.
+PUBLIC_API_PREFIXES = ("/api/v1/health", "/api/v1/ingest/", "/api/v1/alerts/audio/", "/api/docs", "/api/v1/openapi.json")
+WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def _supplied_key(request: Request) -> str:
+    auth = request.headers.get("authorization", "")
+    if auth.lower().startswith("bearer "):
+        return auth[7:].strip()
+    return request.headers.get("x-api-key", "").strip()
+
+
 @app.middleware("http")
 async def require_api_token(request: Request, call_next):
-    # Opcional: solo actúa si ZENTRIKS_API_TOKEN existe. /ingest/* ya se protege con X-Ingest-Secret.
-    token = os.environ.get("ZENTRIKS_API_TOKEN", "").strip()
-    if (
-        token
-        and request.method in {"POST", "PATCH", "DELETE"}
-        and request.url.path.startswith("/api")
-        and not request.url.path.startswith("/api/v1/ingest/")
-    ):
-        supplied = request.headers.get("authorization", "")
-        expected = f"Bearer {token}"
-        if not secrets.compare_digest(supplied.encode(), expected.encode()):
-            return JSONResponse({"detail": "Token de API inválido o ausente"}, status_code=401)
-    return await call_next(request)
+    """API_AUTH=off|writes|all. ZENTRIKS_API_TOKEN sigue valiendo como clave admin (legacy)."""
+    path = request.url.path
+    if request.method == "OPTIONS" or not path.startswith("/api") or path.startswith(PUBLIC_API_PREFIXES):
+        return await call_next(request)
+    settings = get_settings()
+    mode = settings.api_auth_mode
+    legacy = os.environ.get("ZENTRIKS_API_TOKEN", "").strip()
+    writing = request.method in WRITE_METHODS
+    needed = "admin" if path.startswith("/api/v1/api-keys") else ("write" if writing else "read")
+    required = mode == "all" or (mode == "writes" and (writing or needed == "admin")) or (mode == "off" and bool(legacy) and writing)
+    if not required:
+        return await call_next(request)
+    supplied = _supplied_key(request)
+    if legacy and supplied and secrets.compare_digest(supplied.encode(), legacy.encode()):
+        return await call_next(request)
+    if supplied.startswith(api_keys.PREFIX):
+        async with get_sessionmaker()() as session:
+            row = (await session.execute(select(ApiKey).where(ApiKey.key_hash == api_keys.hash_key(supplied, settings)))).scalars().first()
+            if row is not None and not row.revoked:
+                if not api_keys.grants(row.scopes or [], needed):
+                    return JSONResponse({"detail": f"La API key no tiene el scope «{needed}»"}, status_code=403)
+                if api_keys.rate_limited(row.id, settings.api_rate_limit_per_min):
+                    return JSONResponse({"detail": "Demasiadas solicitudes para esta API key"}, status_code=429, headers={"Retry-After": "60"})
+                row.last_used_at = utcnow()
+                await session.commit()
+                return await call_next(request)
+    return JSONResponse({"detail": "API key inválida o ausente"}, status_code=401, headers={"WWW-Authenticate": "Bearer"})
+
+
+@app.get("/docs", include_in_schema=False)
+async def docs_redirect():
+    return RedirectResponse("/api/docs")
+
+
+@app.get("/openapi.json", include_in_schema=False)
+async def openapi_redirect():
+    return RedirectResponse("/api/v1/openapi.json")
 
 
 @app.get("/health")

@@ -453,6 +453,10 @@ async def alert_incident(session: AsyncSession, incident: dict, settings: Settin
     if incident.get("run_id"):
         bus.publish(incident["run_id"], "alert", {"status": row.status, "mode": row.mode, "trigger": row.trigger, "event_id": row.id, "suppressed_reason": row.suppressed_reason})
     log.info("alerta %s · modo %s · estado %s · destino %s", trigger, row.mode, row.status, mask_number(settings.alert_to_number) or "-")
+    if row.status in {"mock", "ringing", "queued", "completed"}:
+        from app.services import webhooks  # import tardío: evita ciclos
+
+        webhooks.emit("alert.fired", webhooks.build_payload("alert.fired", {"id": incident.get("run_id"), "agent_id": incident.get("agent_id")}, incident.get("gate_result"), {"alert": {"mode": row.mode, "status": row.status, "trigger": row.trigger}}))
     return event
 
 

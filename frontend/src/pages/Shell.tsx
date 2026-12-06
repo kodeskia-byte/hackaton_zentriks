@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-do
 import { api, type Agent, type Health, type Page, type Run } from "../api/client";
 import { Logo } from "../components/Logo";
 import { useI18n } from "../i18n/I18n";
+import { ApiKeyGate } from "../components/ApiKeyGate";
 
 type NavKey = "overview" | "agents" | "scenarios" | "stress" | "chaos" | "runs" | "blackbox" | "gate" | "compare" | "demo" | "settings";
 type NavItem = { to: string; icon: typeof Bot; key: NavKey; end?: boolean };
@@ -127,6 +128,7 @@ export function Shell() {
 
   return (
     <div className={`min-h-screen md:grid ${collapsed ? "md:grid-cols-[76px_1fr]" : "md:grid-cols-[240px_1fr]"}`}>
+      <ApiKeyGate />
       <aside className="hidden border-r border-line bg-white/90 p-4 md:flex md:flex-col">
         <a href="/" title="Zentriks">
           <Logo compact={collapsed} />

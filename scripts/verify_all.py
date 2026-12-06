@@ -392,7 +392,7 @@ class Verifier:
         if self.api.exists("/api/v1/api-keys"):
             self.api_keys()
         else:
-            self.add("API keys", "crear key y leer con ella", SKIP, "endpoint /api/v1/api-keys no existe en esta rama")
+            self.add("API keys", "crear key y leer runs con ella", SKIP, "endpoint /api/v1/api-keys no existe en esta rama")
 
     def flows(self):
         try:
@@ -433,8 +433,75 @@ class Verifier:
 
         self.guarded("Flows", "external_readonly_login (solo lectura)", external)
 
-    def api_keys(self):  # se completa con la etapa de API
-        self.add("API keys", "crear key y leer con ella", SKIP, "pendiente")
+    def api_keys(self):
+        state: dict = {}
+
+        def create_and_read():
+            created = self.api.call("POST", "/api/v1/api-keys", {"name": "verify", "scopes": ["write"]})
+            state["key"], state["key_id"] = created["key"], created["id"]
+            listing = self.api.call("GET", "/api/v1/api-keys?limit=200")
+            leaked = any(state["key"] in json.dumps(item) for item in listing.get("items", []))
+            reader = Api(self.api.base)
+            reader.token = ""
+            request = urllib.request.Request(f"{self.api.base}/api/v1/runs?limit=3", headers={"X-API-Key": state["key"]})
+            with urllib.request.urlopen(request, timeout=15) as response:
+                runs = json.loads(response.read().decode())
+            ok = state["key"].startswith("zk_") and not leaked and "items" in runs
+            return (PASS if ok else FAIL), f"key {created['prefix']}… · la lista no expone la clave · {runs.get('total')} runs leídos con la key"
+
+        self.guarded("API keys", "crear key y leer runs con ella", create_and_read)
+
+        def export_csv():
+            payload = self.api.call("GET", "/api/v1/export/runs?format=csv&limit=50", raw=True)
+            header = payload.splitlines()[0] if payload else ""
+            return (PASS if header.startswith("run_id,name,agent_id") else FAIL), f"CSV {len(payload.splitlines()) - 1} filas · cabecera estable"
+
+        self.guarded("API keys", "export CSV de runs", export_csv)
+
+        def webhook():
+            import hashlib
+            import hmac
+            import threading
+            from http.server import BaseHTTPRequestHandler, HTTPServer
+
+            received: list = []
+
+            class Receiver(BaseHTTPRequestHandler):
+                def do_POST(self):  # noqa: N802
+                    received.append((self.rfile.read(int(self.headers.get("content-length") or 0)), self.headers.get("X-Zentriks-Signature")))
+                    self.send_response(204)
+                    self.end_headers()
+
+                def log_message(self, *_):
+                    return
+
+            server = HTTPServer(("127.0.0.1", 0), Receiver)
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            hook = None
+            try:
+                hook = self.api.call("POST", "/api/v1/webhooks", {"url": f"http://127.0.0.1:{server.server_address[1]}/hook", "events": ["run.finished"]})
+                self.api.call("POST", f"/api/v1/webhooks/{hook['id']}/test")
+                for _ in range(40):
+                    if received:
+                        break
+                    time.sleep(0.1)
+                if not received:
+                    return FAIL, "el receptor local no recibió la entrega (¿backend en otra máquina?)"
+                body, signature = received[0]
+                expected = "sha256=" + hmac.new(hook["secret"].encode(), body, hashlib.sha256).hexdigest()
+                ok = bool(signature) and hmac.compare_digest(expected, signature)
+                return (PASS if ok else FAIL), f"entrega {json.loads(body)['event']} · firma HMAC {'válida' if ok else 'inválida'}"
+            finally:
+                server.shutdown()
+                if hook:
+                    self.api.call("DELETE", f"/api/v1/webhooks/{hook['id']}")
+
+        self.guarded("API keys", "webhook firmado a un receptor local", webhook)
+        if state.get("key_id"):
+            try:
+                self.api.call("DELETE", f"/api/v1/api-keys/{state['key_id']}")
+            except ApiError:
+                pass
 
     # ------------------------------------------------------------ dummy
     def setup_dummy(self):

@@ -499,7 +499,7 @@ def day_bound(value: str, end: bool) -> datetime:
     return day
 
 
-@router.get("/runs")
+@router.get("/runs", tags=["runs"], summary="Listar ejecuciones", description="Paginado con filtros agent_id, status, mode, q y fechas since/until (o from/to).")
 async def list_runs(
     session: AsyncSession = Depends(get_db),
     status: str | None = None,
@@ -510,7 +510,10 @@ async def list_runs(
     until: str | None = None,
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
+    from_: str | None = Query(None, alias="from", description="Alias de since (fecha ISO)"),
+    to: str | None = Query(None, description="Alias de until (fecha ISO)"),
 ):
+    since, until = since or from_, until or to
     filters = []
     if status:
         filters.append(Run.status == status)

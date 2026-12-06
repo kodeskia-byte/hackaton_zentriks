@@ -1,6 +1,6 @@
 # API
 
-Base: `http://127.0.0.1:8000/api/v1`. OpenAPI interactivo: `http://127.0.0.1:8000/docs`.
+Base: `http://127.0.0.1:8000/api/v1`. OpenAPI interactivo: `/api/docs` (y `/api/v1/openapi.json`); `/docs` redirige. Quedan bajo `/api`, así que también se ven detrás del nginx del frontend.
 
 Salud: `GET /health` y `GET /api/v1/health`.
 
@@ -54,4 +54,62 @@ Reporte: `--json` y `--out data/verify-report.json`. Última tabla: `docs/verifi
 
 Flujos Playwright (ver `docs/flows.md`): `POST /ingest/flow-run` y `POST /ingest/flow-run/{run_id}/artifacts/{name}` (X-Ingest-Secret),
 `GET /runs/{id}/artifacts`, `GET /runs/{id}/artifacts/{name}` y `GET /flows`. Los runs quedan con `mode="flow"` y política `flows-policy`.
+
+## API para integraciones
+
+### Autenticación
+
+`API_AUTH` (en `.env`) controla qué exige API key:
+
+| Modo | GET | POST/PATCH/DELETE | Uso |
+|---|---|---|---|
+| `off` (default) | abierto | abierto, salvo que exista `ZENTRIKS_API_TOKEN` | demo local |
+| `writes` | abierto | API key con scope `write` | intranet de confianza |
+| `all` | API key `read` | API key `write` | despliegue compartido (OCI, intranet) |
+
+La clave va en `Authorization: Bearer zk_…` o `X-API-Key: zk_…`. Scopes: `read` ⊂ `write` ⊂ `admin`; `/api-keys` exige `admin`
+(salvo en `off`). `ZENTRIKS_API_TOKEN` sigue valiendo como clave admin legacy y sirve para crear la primera key. Sin key:
+`/api/v1/health`, `/api/v1/ingest/*` (usan `X-Ingest-Secret`), `/api/v1/alerts/audio/*` y la documentación OpenAPI.
+Rate limit: `API_RATE_LIMIT_PER_MIN` (60) por clave, en memoria. En modo `all` la consola pide la key en una pantalla y la guarda solo en el navegador.
+
+- `POST /api-keys` `{name, scopes}` → devuelve `key` **una sola vez** (solo se guarda su hash SHA-256 con pepper).
+- `GET /api-keys` (sin clave ni hash) · `DELETE /api-keys/{id}` (revoca).
+
+### Datos (todas las listas: `limit`/`offset` → `{items, total, limit, offset}`)
+
+| Endpoint | Filtros | Qué devuelve |
+|---|---|---|
+| `GET /runs` | `agent_id`, `status`, `mode`, `q`, `since`/`until` (o `from`/`to`, AAAA-MM-DD) | runs |
+| `GET /runs/{id}/results` | `passed` | muestras con evaluación y `evaluation_reason` |
+| `GET /runs/{id}/metrics`, `GET /runs/{id}/gate` | | métricas y último veredicto |
+| `GET /gate/verdicts` | `agent_id`, `result`, `from`, `to` (ISO 8601) | veredictos con reglas fallidas |
+| `GET /metrics/summary?window=7d` | `24h`, `7d`, `30d`… | por agente: runs, éxito medio, p95 medio, tasa de FAIL |
+| `GET /runs/{id}/export?format=json\|csv` | | un run |
+| `GET /export/runs?format=csv\|json` | `agent_id`, `status`, `from`, `to` | runs; CSV con cabecera estable |
+
+En los CSV, las celdas que empiezan con `= + - @` se prefijan con `'` (anti CSV injection).
+
+### Webhooks
+
+`POST /webhooks` `{url, events}` con eventos `run.finished`, `gate.failed`, `gate.passed`, `alert.fired` → devuelve `secret`
+**una sola vez**. `GET /webhooks`, `DELETE /webhooks/{id}`, `POST /webhooks/{id}/test`, `GET /webhooks/{id}/deliveries`.
+
+Cada entrega: `POST` JSON `{event, run_id, agent_id, status, gate_result, metrics, at}` con cabecera
+`X-Zentriks-Signature: sha256=<HMAC-SHA256 del cuerpo crudo con el secret>`. Verificación (Python):
+`hmac.compare_digest("sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest(), header)` o
+`zentriks_sdk.api.verify_signature(body, header, secret)`. Anti-SSRF: el destino debe estar en `WEBHOOK_ALLOWED_HOSTS`
+(o en `ALLOWED_TARGETS` si esa lista está vacía) y no puede ser metadata ni link-local; sin redirecciones, timeout 5 s,
+3 reintentos con backoff 1 s / 5 s / 15 s. Nunca bloquea el runner.
+
+### Códigos de error
+
+400 parámetro o destino inválido · 401 sin API key o inválida / secreto de ingesta inválido · 403 scope insuficiente u origen
+no permitido · 404 no existe · 409 ya existe / run activo · 413 cuerpo demasiado grande · 422 validación · 429 rate limit.
+
+### SDK y CLI
+
+`zentriks_sdk.api.ZentriksAPI(base_url, api_key)`: `list_runs()`, `get_run()`, `run_results()`, `gate_verdicts()`,
+`metrics_summary()`, `export_csv()`, `create_webhook()`, `create_key()` y `verify_signature()`. CLI: `zentriks runs list`,
+`zentriks runs export <id> --format csv`, `zentriks keys create --name ci --scopes read` (usa `ZENTRIKS_API_KEY` o
+`ZENTRIKS_API_TOKEN`). Ejemplos en `examples/integration/`.
 
